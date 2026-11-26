@@ -163,6 +163,14 @@ svg.grid{width:100%;height:auto;background:#fff;border:2.5px solid var(--ink);bo
 @keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
 @media (max-width:380px){.dot{width:70px;height:70px}.opt{font-size:15px}}
 
+.chtabs{display:flex;gap:10px;margin-top:16px}
+.chtab{flex:1;border:3px solid var(--ink);border-radius:16px;padding:10px 8px;background:#fff;font-weight:900;font-size:15px;box-shadow:0 4px 0 var(--ink);line-height:1.15}
+.chtab small{display:block;font-size:12px;font-weight:700;margin-top:2px;opacity:.85}
+.chtab.on{background:var(--purple);color:#fff}
+svg.geo{width:100%;height:auto;background:#fff;border:2.5px solid var(--ink);border-radius:14px;user-select:none;-webkit-user-select:none;display:block;margin:0 auto}
+svg.geo.tap{cursor:crosshair;background:#fffdf3;touch-action:manipulation}
+.opt .figwrap{margin:0}
+
 </style>
 </head>
 <body>
@@ -1036,22 +1044,517 @@ function makeToets(t){
 }
 
 'use strict';
+/* ===================== H5 LIJNEN EN HOEKEN ===================== */
+const INK5='#241553';
+const rad=d=>d*Math.PI/180, todeg=r=>r*180/Math.PI;
+const nrm=a=>((a%360)+360)%360;
+const sdiff=(a,b)=>{let d=nrm(b-a);if(d>180)d-=360;return d;};
+const at=(V,d,r)=>({x:V.x+r*Math.cos(rad(d)),y:V.y-r*Math.sin(rad(d))});
+const dirTo=(V,P)=>nrm(todeg(Math.atan2(-(P.y-V.y),P.x-V.x)));
+const f1=n=>Math.round(n*10)/10;
+const sub=n=>`<sub>${n}</sub>`;
+const LET=['A','B','C','D','E','F','G','H','K','L','M','P','Q','R','S','T'];
+function SV(w,h){const p=[];const o={w,h,
+ add(s){p.push(s);return o;},
+ line(a,b,c={}){p.push(`<line x1="${f1(a.x)}" y1="${f1(a.y)}" x2="${f1(b.x)}" y2="${f1(b.y)}" stroke="${c.c||INK5}" stroke-width="${c.w||2.6}" stroke-linecap="round"${c.dash?` stroke-dasharray="${c.dash}"`:''}/>`);return o;},
+ dot(a,c={}){p.push(`<circle cx="${f1(a.x)}" cy="${f1(a.y)}" r="${c.r||4}" fill="${c.f||INK5}"${c.s?` stroke="${c.s}" stroke-width="2"`:''}/>`);return o;},
+ circ(a,r,c={}){p.push(`<circle cx="${f1(a.x)}" cy="${f1(a.y)}" r="${r}" fill="${c.f||'none'}" stroke="${c.c||'#ff4d6d'}" stroke-width="${c.w||2.2}"/>`);return o;},
+ text(a,t,c={}){p.push(`<text x="${f1(a.x)}" y="${f1(a.y)}" font-size="${c.fs||13}" font-weight="900" fill="${c.c||INK5}" text-anchor="${c.a||'middle'}" dominant-baseline="central"${c.it?' font-style="italic"':''}>${t}</text>`);return o;},
+ arc(V,d1,d2,r,c={}){const span=nrm(d2-d1);const a=at(V,d1,r),b=at(V,d2,r);p.push(`<path d="M${f1(a.x)} ${f1(a.y)} A${r} ${r} 0 ${span>180?1:0} 0 ${f1(b.x)} ${f1(b.y)}" fill="none" stroke="${c.c||'#ff4d6d'}" stroke-width="${c.w||2.2}"/>`);return o;},
+ sq(V,d1,s,c={}){const a=at(V,d1,s),b=at(V,d1+90,s),m=at(a,d1+90,s);p.push(`<polyline points="${f1(a.x)},${f1(a.y)} ${f1(m.x)},${f1(m.y)} ${f1(b.x)},${f1(b.y)}" fill="none" stroke="${c.c||'#ff4d6d'}" stroke-width="2"/>`);return o;},
+ poly(pts,c={}){p.push(`<polygon points="${pts.map(q=>f1(q.x)+','+f1(q.y)).join(' ')}" fill="${c.f||'none'}" stroke="${c.c||INK5}" stroke-width="${c.w||2.6}" stroke-linejoin="round"/>`);return o;},
+ rect(x,y,w,hh,f){p.push(`<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${f}"/>`);return o;},
+ svg(cls=''){return `<svg viewBox="0 0 ${f1(w)} ${f1(h)}" class="geo ${cls}" style="max-width:${Math.round(w*1.45)}px" xmlns="http://www.w3.org/2000/svg">${p.join('')}</svg>`;}
+};return o;}
+const wrapFig=s=>`<div class="figwrap">${s}</div>`;
+function angMark(g,V,P,Q,o={}){let d1=dirTo(V,P),d2=dirTo(V,Q);if(nrm(d2-d1)>180)[d1,d2]=[d2,d1];const span=nrm(d2-d1);const r=o.r||(span<35?38:span<60?30:23);
+ if(o.right)g.sq(V,d1,13,{c:o.c});else g.arc(V,d1,d2,r,{c:o.c});
+ if(o.t!=null){const m=at(V,d1+span/2,(o.right?16:r)+(o.tr||15));g.text(m,o.t,{c:o.tc||'#e11d48',fs:o.fs||12});}
+ return span;}
+function numAt(g,V,P,Q,t,o={}){let d1=dirTo(V,P),d2=dirTo(V,Q);if(nrm(d2-d1)>180)[d1,d2]=[d2,d1];const span=nrm(d2-d1);const r=o.r||Math.min(70,Math.max(17,10/Math.sin(rad(span/2))));g.text(at(V,d1+span/2,r),t,{fs:o.fs||11,c:o.c||'#475569'});}
+function bboxV(pts,m){const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);const mx=Math.min(...xs)-m,my=Math.min(...ys)-m;return {W:Math.max(...xs)+m-mx,H:Math.max(...ys)+m-my,V:{x:-mx,y:-my}};}
+function fitPts(pts,W,H,m){const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);const mnx=Math.min(...xs),mxx=Math.max(...xs),mny=Math.min(...ys),mxy=Math.max(...ys);const s=Math.min((W-2*m)/((mxx-mnx)||1),(H-2*m)/((mxy-mny)||1));const ox=(W-(mxx-mnx)*s)/2,oy=(H-(mxy-mny)*s)/2;return pts.map(p=>({x:ox+(p.x-mnx)*s,y:H-oy-(p.y-mny)*s}));}
+
+/* ---------- gradenboog en koershoekmeter ---------- */
+function gradenboog(g,V,base,Rr){
+ const a=at(V,base,Rr),b=at(V,base+180,Rr);
+ g.add(`<path d="M${f1(a.x)} ${f1(a.y)} A${Rr} ${Rr} 0 0 0 ${f1(b.x)} ${f1(b.y)} Z" fill="rgba(20,200,184,.13)" stroke="#0f766e" stroke-width="1.5"/>`);
+ for(let k=0;k<=180;k++){const L=k%10===0?11:k%5===0?7:4;g.line(at(V,base+k,Rr),at(V,base+k,Rr-L),{c:'#0f766e',w:k%10===0?1.4:0.7});}
+ for(let k=0;k<=180;k+=10){g.text(at(V,base+k,Rr-19),k,{fs:8.5,c:'#0f766e'});g.text(at(V,base+k,Rr-31),180-k,{fs:7.5,c:'#2563eb'});}
+ g.dot(V,{r:2.5,f:'#0f766e'});
+}
+function readFig(d,o={}){
+ const flip=o.flip!=null?o.flip:coin(),base=o.rot!=null?o.rot:R(-20,20),Rr=125,len=150;
+ const l1=flip?base+180:base,l2=flip?base+180-d:base+d;
+ const O={x:0,y:0};const pts=[O,at(O,l1,len),at(O,l2,len)];for(let k=0;k<=180;k+=10)pts.push(at(O,base+k,Rr));
+ const B=bboxV(pts,18);const g=SV(B.W,B.H),V=B.V;
+ gradenboog(g,V,base,Rr);g.line(V,at(V,l1,len));g.line(V,at(V,l2,len));
+ const lo=flip?l2:l1;g.arc(V,lo,lo+d,20);g.dot(V,{r:3});
+ if(o.L)g.text(at(V,lo+d/2+180,17),o.L,{it:true,fs:15});
+ return wrapFig(g.svg());
+}
+function koersFig(d,o={}){
+ const Rr=128,base=o.rot!=null?o.rot:R(0,359),S=2*(Rr+34),V={x:S/2,y:S/2};const g=SV(S,S);
+ g.circ(V,Rr,{f:'#eef2f7',c:'#64748b',w:2});g.circ(V,Rr-30,{f:'#fff',c:'#cbd5e1',w:1});
+ for(let k=0;k<360;k++){const L=k%10===0?10:k%5===0?6:3;g.line(at(V,base-k,Rr),at(V,base-k,Rr-L),{c:'#475569',w:k%10?0.6:1.3});}
+ for(let k=0;k<360;k+=10)g.text(at(V,base-k,Rr-19),k,{fs:7.5,c:'#334155'});
+ g.line(V,at(V,base,Rr+30));g.line(V,at(V,base-d,Rr+30));
+ const tip=at(V,base,Rr-36);g.line(V,tip,{c:'#111',w:2.2});g.poly([at(tip,base,8),at(tip,base+140,7),at(tip,base-140,7)],{f:'#111',c:'#111',w:1});
+ g.text(at(at(V,base,Rr-54),base+90,10),'N',{fs:12,c:'#111'});
+ g.line(V,at(V,base-d,Rr-2),{c:'#e11d48',w:3});g.dot(V,{r:3.5});
+ if(o.L)g.text(at(V,base-d/2+180,16),o.L,{it:true,fs:15});
+ return wrapFig(g.svg());
+}
+function angleFig(d,L,o={}){
+ const rot=o.rot!=null?o.rot:R(-40,40),len=100,l1=rot,l2=rot+(d>=360?0:d);
+ const O={x:0,y:0};const pts=[O,at(O,l1,len),at(O,l2,len),at(O,l1+180,d===180?len:0)];if(d>=180)for(let k=0;k<360;k+=30)pts.push(at(O,k,34));
+ const B=bboxV(pts,22);const g=SV(B.W,B.H),V=B.V;
+ if(d===180){g.line(at(V,l1,len),at(V,l1+180,len));g.arc(V,l1,l1+180,22);}
+ else if(d>=360){g.line(V,at(V,l1,len));g.circ(V,22);}
+ else{g.line(V,at(V,l1,len));g.line(V,at(V,l2,len));if(d===90)g.sq(V,l1,14);else g.arc(V,l1,l2,d<40?36:24);}
+ g.dot(V,{r:3.5});
+ const bis=d===180?l1-90:d>=360?l1+200:l1+d/2+180;g.text(at(V,bis,d>=360?34:16),L,{it:true,fs:15});
+ return wrapFig(g.svg());
+}
+function clockFig(hr){const g=SV(150,150),C={x:75,y:75};g.circ(C,62,{f:'#fff',c:INK5,w:3});for(let k=0;k<12;k++)g.line(at(C,90-30*k,62),at(C,90-30*k,k%3?56:51),{w:k%3?1.5:2.5});[[12,90],[3,0],[6,270],[9,180]].forEach(([n,a])=>g.text(at(C,a,40),n,{fs:12}));g.line(C,at(C,90-30*hr,34),{w:5});g.line(C,at(C,90,50),{w:3});g.dot(C,{r:4});return wrapFig(g.svg());}
+
+/* ---------- interactief: hoek tekenen ---------- */
+TYPES.angleDraw=function(p,body,api){
+ const W=330,H=240,V={x:165,y:168},Rr=125,len=160,base=p.rot,l1=p.flip?base+180:base,t=nrm(p.flip?l1-p.d:l1+p.d);
+ const host=h('div','figwrap interactive');body.appendChild(host);
+ const read=h('div','readout','Tik op de plek waar het andere been moet komen.');body.appendChild(read);
+ let ang=null;
+ const meas=()=>Math.abs(sdiff(l1,ang));const okf=()=>ang!=null&&Math.abs(meas()-p.d)<=3;
+ const draw=(rev)=>{const g=SV(W,H);gradenboog(g,V,base,Rr);g.line(V,at(V,l1,len));
+  if(rev)g.line(V,at(V,t,len),{c:'#16a34a',dash:'7 5'});
+  if(ang!=null)g.line(V,at(V,ang,len),{c:rev?(okf()?'#16a34a':'#e11d48'):'#ff4d6d'});
+  g.dot(V);g.text({x:V.x,y:V.y+19},p.L,{it:true,fs:15});
+  host.innerHTML=g.svg('tap');const s=host.querySelector('svg');
+  s.addEventListener('click',e=>{if(api.locked)return;const pt=s.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(s.getScreenCTM().inverse());if(Math.hypot(q.x-V.x,q.y-V.y)<18)return;ang=dirTo(V,q);read.textContent='Tik opnieuw om het been te verplaatsen.';draw();api.onchange&&api.onchange();});};
+ draw();
+ api.answered=()=>ang!=null;api.frac=()=>okf()?1:0;api.reveal=()=>draw(true);
+ api.solText=`De groene stippellijn is het goede been: ${p.d}° op de ${p.flip?'binnenste, blauwe':'buitenste, groene'} getallen.`;
+ api.autofill=()=>{ang=t;draw();};api.autowrong=()=>{ang=nrm(l1+(p.flip?-1:1)*(p.d>90?p.d-40:p.d+40));draw();};
+};
+const angleDrawQ=(d,L,o={})=>({type:'angleDraw',d,L,flip:o.flip!=null?o.flip:coin(),rot:o.rot!=null?o.rot:R(-15,15),pts:o.pts||1,
+ q:o.q||`Teken ∠${L} = ${d}°. Het hoekpunt ${L} en één been staan er al, de gradenboog ligt erop.<br><small>Tik op de plek waar het andere been moet komen.</small>`,
+ uitleg:`${d}° is een ${d<90?'scherpe':d===90?'rechte':'stompe'} hoek. Kies op de gradenboog het getal aan de kant waar je been begint (bij de 0). Controleer: ziet je hoek er ${d<90?'scherp':'stomp'} uit?`});
+
+/* ---------- interactief: lijn tekenen op roosterpapier ---------- */
+function clipBox(P,d,X,Y){let t0=-1e9,t1=1e9;[[d.x,P.x,X],[d.y,P.y,Y]].forEach(([dd,pp,hi])=>{if(Math.abs(dd)<1e-12)return;let a=(0-pp)/dd,b=(hi-pp)/dd;if(a>b)[a,b]=[b,a];t0=Math.max(t0,a);t1=Math.min(t1,b);});return [{x:P.x+t0*d.x,y:P.y+t0*d.y},{x:P.x+t1*d.x,y:P.y+t1*d.y}];}
+function gridSv(cols,rows,c=28,m=14){const W=cols*c+2*m,H=rows*c+2*m;const g=SV(W,H);const S=q=>({x:m+q.x*c,y:m+(rows-q.y)*c});for(let i=0;i<=cols;i++)g.line(S({x:i,y:0}),S({x:i,y:rows}),{c:'#e4def5',w:1});for(let j=0;j<=rows;j++)g.line(S({x:0,y:j}),S({x:cols,y:j}),{c:'#e4def5',w:1});return {g,S,c,m,W,H,cols,rows};}
+function drawLine(G,P,d,name,col,dash){const [a,b]=clipBox(P,d,G.cols,G.rows);const A=G.S(a),B=G.S(b);G.g.line(A,B,{c:col||INK5,dash});if(name){const E=(B.x>A.x+0.1||(Math.abs(B.x-A.x)<0.1&&B.y<A.y))?B:A;const O=E===B?A:B;const L=Math.hypot(O.x-E.x,O.y-E.y)||1;const ux=(O.x-E.x)/L,uy=(O.y-E.y)/L;G.g.text({x:E.x+ux*16-uy*11,y:E.y+uy*16+ux*11},name,{it:true,c:col||INK5,fs:15});}}
+function stepTxt(v){const a=[];if(v.x)a.push(`${Math.abs(v.x)} naar ${v.x>0?'rechts':'links'}`);if(v.y)a.push(`${Math.abs(v.y)} ${v.y>0?'omhoog':'omlaag'}`);return a.join(' en ');}
+TYPES.lineDraw=function(p,body,api){
+ const cols=10,rows=8,c=30,m=14;const host=h('div','figwrap interactive');body.appendChild(host);
+ const read=h('div','readout','Tik op een roosterpunt.');body.appendChild(read);
+ let B=null;const corr=p.mode==='perp'?{x:-p.d.y,y:p.d.x}:p.d;
+ const okf=()=>{if(!B)return false;const v={x:B.x-p.A.x,y:B.y-p.A.y};return p.mode==='perp'?v.x*p.d.x+v.y*p.d.y===0:v.x*p.d.y-v.y*p.d.x===0;};
+ const inG=q=>q.x>=0&&q.x<=cols&&q.y>=0&&q.y<=rows;
+ const draw=(rev)=>{const G=gridSv(cols,rows,c,m);drawLine(G,p.P,p.d,p.ln,INK5);
+  if(rev)drawLine(G,p.A,corr,null,'#16a34a','7 5');
+  if(B){drawLine(G,p.A,{x:B.x-p.A.x,y:B.y-p.A.y},p.kn,rev?(okf()?'#16a34a':'#e11d48'):'#ff4d6d');G.g.dot(G.S(B),{r:4,f:'#ff4d6d'});}
+  const SA=G.S(p.A);G.g.dot(SA,{r:5.5,f:'#ff5ca8',s:INK5});G.g.text({x:SA.x+12,y:SA.y-12},p.An,{it:true,fs:15});
+  host.innerHTML=G.g.svg('tap');const s=host.querySelector('svg');
+  s.addEventListener('click',e=>{if(api.locked)return;const pt=s.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(s.getScreenCTM().inverse());const L={x:Math.max(0,Math.min(cols,Math.round((q.x-m)/c))),y:Math.max(0,Math.min(rows,Math.round(rows-(q.y-m)/c)))};if(L.x===p.A.x&&L.y===p.A.y)return;B=L;read.textContent='Tik opnieuw om de lijn te verplaatsen.';draw();api.onchange&&api.onchange();});};
+ draw();
+ api.answered=()=>!!B;api.frac=()=>okf()?1:0;api.reveal=()=>draw(true);
+ api.solText='De groene stippellijn laat zien waar de lijn moet komen.';
+ api.autofill=()=>{B={x:p.A.x+corr.x,y:p.A.y+corr.y};if(!inG(B))B={x:p.A.x-corr.x,y:p.A.y-corr.y};draw();};
+ api.autowrong=()=>{const w=p.mode==='perp'?p.d:{x:-p.d.y,y:p.d.x};B={x:p.A.x+w.x,y:p.A.y+w.y};draw();};
+};
+const DIRS=[[2,1],[1,2],[2,-1],[1,-2],[1,1],[1,-1],[3,1],[1,3],[3,-1],[1,-3]];
+function lineDrawQ(mode){
+ for(;;){const d0=pick(DIRS.concat([[1,0],[0,1]]));const d={x:d0[0],y:d0[1]};const P={x:R(3,7),y:R(3,5)};const A={x:R(1,9),y:R(1,7)};
+  if(Math.abs((A.x-P.x)*d.y-(A.y-P.y)*d.x)/Math.hypot(d.x,d.y)<1.4)continue;
+  const c=mode==='perp'?{x:-d.y,y:d.x}:d;const inG=q=>q.x>=0&&q.x<=10&&q.y>=0&&q.y<=8;
+  if(!inG({x:A.x+c.x,y:A.y+c.y})&&!inG({x:A.x-c.x,y:A.y-c.y}))continue;
+  const [ln,kn]=pick([['l','k'],['p','q'],['p','r'],['m','n']]);const An=pick(['A','B','M','N','V','W']);
+  return {type:'lineDraw',mode,P,d,A,ln,kn,An,pts:1,
+   q:`Teken lijn ${kn} door punt ${An} ${mode==='perp'?'loodrecht op':'evenwijdig aan'} lijn ${ln}.<br><small>Tik op een tweede roosterpunt waar lijn ${kn} door moet gaan.</small>`,
+   uitleg:mode==='perp'?`Lijn ${ln} gaat steeds ${stepTxt(d)}. Een loodlijn is een kwartslag gedraaid: ${stepTxt(c)}. Zet een rechthoekteken bij het snijpunt en schrijf ${kn} ⊥ ${ln}.`:`Lijn ${ln} gaat steeds ${stepTxt(d)}. Een evenwijdige lijn is precies even schuin: ook ${stepTxt(d)}. Zet evenwijdigheidspijltjes erbij en schrijf ${kn} // ${ln}.`};}
+}
+
+/* ===================== §5.1 LIJNEN ===================== */
+function lijnPic(kind){const g=SV(240,56),a={x:40,y:24},b={x:200,y:24};
+ if(kind==='lijn'){g.line({x:6,y:24},{x:234,y:24});g.text({x:222,y:43},'k',{it:true});}
+ else if(kind==='halve'){g.line(a,{x:234,y:24});g.dot(a);g.text({x:40,y:44},'C',{it:true});}
+ else{g.line(a,b);g.dot(a);g.dot(b);g.text({x:40,y:44},'A',{it:true});g.text({x:200,y:44},'B',{it:true});}
+ return wrapFig(g.svg());}
+function genLijnBegrip(){
+ const P=[
+  ()=>{const k=pick(['stuk','halve','lijn']);const nm={stuk:'lijnstuk',halve:'halve lijn',lijn:'lijn'}[k];return mc('Hoe heet dit?',nm,['lijnstuk','halve lijn','lijn'].filter(x=>x!==nm),'Een lijnstuk heeft twee eindpunten, een halve lijn één eindpunt en een lijn geen eindpunten.',{ctx:{html:lijnPic(k)}});},
+  ()=>{const k=pick([['een lijnstuk',2],['een halve lijn',1],['een lijn',0]]);return num(`Hoeveel eindpunten heeft ${k[0]}?`,k[1],'Lijnstuk: 2 eindpunten. Halve lijn: 1 eindpunt. Lijn: geen eindpunten.');},
+  ()=>mc('Wat betekent <b>q ⊥ p</b>?','Lijn q staat loodrecht op lijn p',['Lijn q is evenwijdig aan lijn p','Lijn q is langer dan lijn p','Lijn q snijdt lijn p niet'],'Het teken ⊥ betekent: staat loodrecht op.'),
+  ()=>mc('Wat betekent <b>c // d</b>?','Lijn c en lijn d zijn evenwijdig',['Lijn c staat loodrecht op lijn d','Lijn c en d snijden elkaar','Lijn c is de helft van lijn d'],'Het teken // betekent: is evenwijdig aan.'),
+  ()=>mc('Waaraan zie je in een tekening dat twee lijnen loodrecht op elkaar staan?','aan het rechthoekteken',['aan de evenwijdigheidspijltjes','aan een boogje','aan de letters'],'Bij loodrechte lijnen zet je een rechthoekteken.'),
+  ()=>mc('Waaraan zie je in een tekening dat twee lijnen evenwijdig zijn?','aan de evenwijdigheidspijltjes',['aan het rechthoekteken','aan een stip','aan de lengte van de lijnen'],'Evenwijdige lijnen krijgen pijltjes in dezelfde richting.'),
+  ()=>mc('Lijn q staat loodrecht op lijn p. Hoe noem je lijn q ook?','een loodlijn van p',['een halve lijn van p','een lijnstuk van p','een kijklijn van p'],'q is een loodlijn van p. Je schrijft q ⊥ p.'),
+  ()=>num('Hoeveel rechte hoeken heeft je geodriehoek?',1,'Een geodriehoek heeft één rechte hoek. Daarmee teken en controleer je loodlijnen.'),
+  ()=>mc('Waarmee teken of controleer je evenwijdige lijnen?','met de evenwijdige lijnen op je geodriehoek',['met de gradenboog','met de koershoekmeter','met een boogje'],'Op je geodriehoek staan evenwijdige lijnen. Daarmee controleer en teken je evenwijdige lijnen.'),
+  ()=>mc('Hoe schrijf je: "lijn r is evenwijdig aan lijn p"?','r // p',['r ⊥ p','r = p','∠rp'],'Evenwijdig schrijf je met //.'),
+  ()=>mc('Hoe schrijf je: "lijn k staat loodrecht op lijn l"?','k ⊥ l',['k // l','k = l','∠kl'],'Loodrecht schrijf je met ⊥.')
+ ];
+ return shuffle(P).slice(0,6).map(f=>f());}
+function lineSet(){
+ for(;;){const d=pick(DIRS),dd={x:d[0],y:d[1]},pd={x:-d[1],y:d[0]};let o;do{o=pick(DIRS);}while(o[0]*d[0]+o[1]*d[1]===0||o[0]*d[1]-o[1]*d[0]===0);
+  const pts=[0,1,2,3].map(()=>({x:R(2,8),y:R(2,6)}));
+  if(Math.abs((pts[2].x-pts[0].x)*dd.y-(pts[2].y-pts[0].y)*dd.x)/Math.hypot(dd.x,dd.y)<2)continue;
+  const nm=shuffle(['k','l','m','n','p','q','r','s']).slice(0,4);
+  return [{P:pts[0],d:dd,n:nm[0]},{P:pts[1],d:pd,n:nm[1]},{P:pts[2],d:dd,n:nm[2]},{P:pts[3],d:{x:o[0],y:o[1]},n:nm[3]}];}
+}
+function lineSetFig(L){const G=gridSv(10,8);const cols=shuffle(['#6c3ce0','#e11d48','#0f766e','#ea580c']);shuffle([0,1,2,3]).forEach(i=>drawLine(G,L[i].P,L[i].d,L[i].n,cols[i]));return wrapFig(G.g.svg());}
+function genLijnHerken(){
+ const out=[];
+ for(let k=0;k<6;k++){const L=lineSet(),[p,q,r,s]=L,ctx={html:lineSetFig(L)};const t=k%3;
+  const u=`Lijn ${p.n} gaat steeds ${stepTxt(p.d)}. Een loodlijn gaat ${stepTxt(q.d)}. Een evenwijdige lijn gaat ook ${stepTxt(p.d)}. Controleer met je geodriehoek.`;
+  if(t===0)out.push(mc(`Welke lijn staat loodrecht op lijn ${p.n}?`,`lijn ${q.n}`,[r,s].map(l=>'lijn '+l.n).concat(['geen enkele lijn']),u,{ctx}));
+  else if(t===1)out.push(mc(`Welke lijn is evenwijdig aan lijn ${p.n}?`,`lijn ${r.n}`,[q,s].map(l=>'lijn '+l.n).concat(['geen enkele lijn']),u,{ctx}));
+  else out.push(coin()?mc('Wat klopt?',`${q.n} ⊥ ${p.n}`,[`${q.n} // ${p.n}`,`${s.n} ⊥ ${p.n}`,`${r.n} ⊥ ${p.n}`],u,{ctx}):mc('Wat klopt?',`${r.n} // ${p.n}`,[`${r.n} ⊥ ${p.n}`,`${s.n} // ${p.n}`,`${q.n} // ${p.n}`],u,{ctx}));
+ }
+ return out;}
+function genLijnTekenen(){return shuffle([lineDrawQ('perp'),lineDrawQ('perp'),lineDrawQ('perp'),lineDrawQ('par'),lineDrawQ('par'),lineDrawQ('par')]);}
+
+/* ===================== §5.2 HOEKEN ===================== */
+const soort=d=>d<90?'scherpe':d===90?'rechte':d<180?'stompe':d===180?'gestrekte':'volle';
+const SOORTEN=['scherpe','rechte','stompe','gestrekte','volle'];
+const RANGE={scherpe:'kleiner dan 90°',rechte:'90°',stompe:'tussen de 90° en 180°',gestrekte:'180°',volle:'360°'};
+const uitSoort=d=>`Scherp: kleiner dan 90°. Recht: 90°. Stomp: tussen 90° en 180°. Gestrekt: 180° (een rechte lijn). Vol: 360° (helemaal rond). Deze hoek is ${d===360?'helemaal rond':d+'°'}, dus een ${soort(d)} hoek.`;
+const rndAngle=()=>pick([R(15,80),90,R(100,170),180,360,R(20,75),R(105,165)]);
+function soortQ(d,L,o={}){return mc(`Wat voor soort hoek is ∠${L}?`,soort(d)+' hoek',SOORTEN.filter(s=>s!==soort(d)).map(s=>s+' hoek'),uitSoort(d),Object.assign({ctx:{html:angleFig(d,L)}},o));}
+function genSoorten(){
+ const P=[];const Ls=shuffle(LET);
+ for(let i=0;i<3;i++)P.push(soortQ(rndAngle(),Ls[i]));
+ {const d=pick([R(10,85),R(95,175),90,180,360]);P.push(mc(`Een hoek van ${d}° is een …`,soort(d)+' hoek',SOORTEN.filter(s=>s!==soort(d)).map(s=>s+' hoek'),uitSoort(d)));}
+ {const s=pick(SOORTEN);P.push(mc(`Hoeveel graden is een ${s} hoek?`,RANGE[s],Object.values(RANGE).filter(v=>v!==RANGE[s]),'Scherp: kleiner dan 90°. Recht: 90°. Stomp: tussen 90° en 180°. Gestrekt: 180°. Vol: 360°.'));}
+ {const d=rndAngle();P.push(mc(`Hoeveel graden is ∠${Ls[5]}? Kies uit:`,RANGE[soort(d)],Object.values(RANGE).filter(v=>v!==RANGE[soort(d)]),uitSoort(d),{ctx:{html:angleFig(d,Ls[5])}}));}
+ return shuffle(P);}
+function genHoekBegrip(){
+ const hr=pick([1,2,3,4,5,6,7,8,9,10,11]);const ang=Math.min(30*hr,360-30*hr);
+ const P=[
+  ()=>txt('Elke hoek heeft twee …',[/^been|benen/],'benen','De benen van een hoek beginnen in het hoekpunt.'),
+  ()=>txt('De benen van een hoek beginnen in het …',[/hoek\s*punt/],'hoekpunt','Elke hoek heeft twee benen die in het hoekpunt beginnen.'),
+  ()=>mc('Hoe schrijf je "hoek L" korter?','∠L',['△L','L°','⊥L'],'In plaats van hoek L schrijf je ∠L.'),
+  ()=>{const s=pick([['gestrekte',180],['volle',360],['rechte',90]]);return num(`Hoeveel graden is een ${s[0]} hoek?`,s[1],'Recht 90°, gestrekt 180°, vol 360°.',{post:'°'});},
+  ()=>mc(`Wat voor hoek maken de wijzers van de klok om ${hr} uur?`,soort(ang)+' hoek',SOORTEN.filter(s=>s!==soort(ang)&&s!=='volle').map(s=>s+' hoek'),`Tussen twee getallen op de klok zit 30°. Om ${hr} uur is de hoek ${ang}°: een ${soort(ang)} hoek.`,{ctx:{html:clockFig(hr)}}),
+  ()=>mc('Zet de hoeken op volgorde van klein naar groot.','scherp, recht, stomp, gestrekt, vol',['recht, scherp, stomp, vol, gestrekt','scherp, stomp, recht, gestrekt, vol','stomp, scherp, recht, gestrekt, vol'],'Scherp (<90°), recht (90°), stomp (90°–180°), gestrekt (180°), vol (360°).'),
+  ()=>mc('Een gestrekte hoek ziet eruit als …','een rechte lijn',['helemaal rond','een hoekje van een blad','een smalle punt'],'Een gestrekte hoek is 180°: de twee benen liggen in één rechte lijn.'),
+  ()=>mc('Op welke tijd maken de wijzers een rechte hoek?','om 3 uur',['om 6 uur','om 2 uur','om 5 uur'],'Om 3 uur (en om 9 uur) is de hoek 3 ∙ 30° = 90°.')
+ ];
+ return shuffle(P).slice(0,6).map(f=>f());}
+
+/* ===================== §5.3 HOEKEN METEN ===================== */
+const MEETK=['Zet de koershoekmeter in de beginstand.','Leg het midden van de koershoekmeter op het hoekpunt.','Leg de noordpijl op één been van de hoek. Je moet de rode lijn naar rechts over het boogje kunnen draaien.','Draai de rode lijn op het andere been.','Lees af hoeveel graden de hoek is.'];
+const MEETG=['Leg de geodriehoek op de hoek. De 0 ligt precies op het hoekpunt en de lange kant langs een been.','Lees bij het been onder de gradenboog het aantal graden af.','Ga na of de hoek scherp of stomp is.','Kies het juiste aantal graden.'];
+function nextStepQ(name,steps){const k=R(0,steps.length-2);const right=steps[k+1];const wr=shuffle(steps.filter((s,i)=>i!==k+1&&i!==k)).slice(0,3);return mc(`<b>Werkschema ${name}</b><br>Stap ${k+1}: ${steps[k]}<br>Wat is stap ${k+2}?`,right,wr,`Stap ${k+2}: ${right}`);}
+function readQ(d,L,o={}){return num(o.q||`Hoeveel graden is ∠${L}? Lees af op de gradenboog.`,d,`∠${L} is ${d<90?'scherp':'stomp'}, dus kies je ${d}° en niet ${180-d}°. Je mag 1 of 2 graden verschillen.`,{post:'°',tol:2,ctx:{html:readFig(d,Object.assign({L},o.fig||{}))},pts:o.pts});}
+function koersQ(d,L){return num(`Hoeveel graden is ∠${L}? De noordpijl ligt op één been, de rode lijn op het andere been.`,d,`Lees het getal af bij de rode lijn: ${d}°.`,{post:'°',tol:2,ctx:{html:koersFig(d,{L})}});}
+function genKoers(){
+ const P=[
+  ()=>num('Hoeveel streepjes staan er op de rand van de koershoekmeter?',360,'Elk streepje is één graad. De koershoekmeter is verdeeld in 360 graden.'),
+  ()=>txt('Hoe heet de zwarte lijn met de N op de koershoekmeter?',[/noord\s*pijl/],'de noordpijl','De zwarte lijn met de N heet de noordpijl.'),
+  ()=>txt('De rode lijn en de noordpijl liggen op elkaar. Hoe heet deze stand?',[/begin\s*stand/],'beginstand','Je meet altijd vanuit de beginstand.'),
+  ()=>mc('Hoeveel mag je antwoord verschillen als je een hoek meet?','1 of 2 graden',['10 graden','niets, het moet precies','de helft'],'Meten is niet zo precies. Daarom mag je antwoord 1 of 2 graden meer of minder zijn.'),
+  ()=>nextStepQ('Hoeken meten met de koershoekmeter',MEETK),
+  ()=>mc('Je meet een hoek met de koershoekmeter. Wanneer ligt hij goed?','als je de rode lijn naar rechts over het boogje kunt draaien',['als de N naar boven wijst','als de rode lijn op de 180 staat','als het hoekpunt op de rand ligt'],'Leg de noordpijl op één been. Hij ligt goed als je de rode lijn naar rechts over het boogje kunt draaien.')
+ ];
+ const out=shuffle(P).slice(0,4).map(f=>f());const Ls=shuffle(LET);
+ out.push(koersQ(R(20,85),Ls[0]),koersQ(R(95,175),Ls[1]));
+ return shuffle(out);}
+function genGeoMeten(){
+ const Ls=shuffle(LET);const out=[readQ(R(15,80),Ls[0]),readQ(R(100,170),Ls[1]),readQ(R(15,170),Ls[2]),readQ(R(15,170),Ls[3])];
+ {const k=R(2,8)*10;out.push(mc(`Op de gradenboog staan bij een streepje twee getallen: ${k} en ${180-k}. De hoek is ${k<90?'stomp':'scherp'}. Welk getal kies je?`,`${180-k}°`,[`${k}°`,'90°','180°'],`Een ${k<90?'stompe':'scherpe'} hoek is ${k<90?'groter':'kleiner'} dan 90°, dus kies je ${180-k}°.`));}
+ out.push(pick([()=>nextStepQ('Hoeken meten met de geodriehoek',MEETG),()=>mc('Waar leg je de 0 van je geodriehoek als je een hoek meet?','precies op het hoekpunt',['op het eind van een been','midden in de hoek','op de rand van het blad'],'De 0 ligt precies op het hoekpunt en de lange kant langs een been.'),()=>txt('Hoe heet het halve cirkeltje met getallen op je geodriehoek?',[/graden\s*boog/],'gradenboog','Dat is de gradenboog.')])());
+ return shuffle(out);}
+function genMetenMix(){
+ const Ls=shuffle(LET);const out=[];
+ for(let i=0;i<5;i++){const d=pick([R(12,88),R(92,172)]);out.push(i===2?koersQ(d,Ls[i]):readQ(d,Ls[i]));}
+ {const d=R(15,165);out.push(mc(`Je meet ∠${Ls[5]} en leest ${d}° en ${180-d}° af. De hoek ziet er ${d<90?'scherp':'stomp'} uit. Wat is je antwoord?`,`${d}°`,[`${180-d}°`,`${d+180}°`,'90°'],`Een ${d<90?'scherpe':'stompe'} hoek is ${d<90?'kleiner':'groter'} dan 90°, dus ${d}°.`));}
+ return shuffle(out);}
+
+/* ===================== §5.4 HOEKEN TEKENEN ===================== */
+const TEKK=['Teken een hoekpunt en zet de hoofdletter erbij.','Teken met je geodriehoek één been van de hoek.','Draai de rode lijn op de koershoekmeter naar het aantal graden dat je gaat tekenen.','Leg het midden van de koershoekmeter op het hoekpunt.','Leg de noordpijl of de rode lijn op het been dat je al getekend hebt.','Zet een stip waar het andere been moet komen.','Haal de koershoekmeter weg.','Teken met je geodriehoek het andere been van de hoek.','Zet een boogje in de hoek.'];
+const TEKG=['Teken een hoekpunt en zet de hoofdletter erbij.','Teken één been van de hoek.','Leg de lange kant van je geodriehoek langs het getekende been, met de 0 op het hoekpunt.','Kijk of de hoek scherp of stomp is en zet bij het juiste getal op de gradenboog een stip.','Teken het andere been van de hoek.','Zet een boogje in de hoek.'];
+function genTekenTheorie(){
+ const P=[
+  ()=>nextStepQ('Hoeken tekenen met de koershoekmeter',TEKK),
+  ()=>nextStepQ('Hoeken tekenen met de koershoekmeter',TEKK),
+  ()=>nextStepQ('Hoek tekenen met de geodriehoek',TEKG),
+  ()=>mc('Wat is de laatste stap als je een hoek tekent?','Zet een boogje in de hoek',['Gum het hoekpunt uit','Zet de koershoekmeter in de beginstand','Meet het been'],'Je eindigt altijd met een boogje in de hoek.'),
+  ()=>mc('Wat doe je als eerste als je een hoek tekent?','Teken een hoekpunt en zet de hoofdletter erbij',['Zet een boogje in de hoek','Teken het andere been','Draai de rode lijn'],'Stap 1: teken een hoekpunt en zet de hoofdletter erbij.'),
+  ()=>{const d=pick([R(20,80),R(100,160)]);return mc(`Je tekent ∠A = ${d}° met de geodriehoek. Bij het streepje staan ${d} en ${180-d}. Hoe weet je welke je moet hebben?`,`Kijk of de hoek scherp of stomp moet worden`,['Neem altijd het bovenste getal','Neem altijd het kleinste getal','Dat maakt niet uit'],`${d}° is ${d<90?'scherp':'stomp'}. Kies aan de juiste kant ${d}, zodat je hoek er ook ${d<90?'scherp':'stomp'} uitziet.`);},
+  ()=>mc('Je tekent een hoek met de koershoekmeter. Wat doe je nadat je de stip hebt gezet?','Haal de koershoekmeter weg',['Zet een boogje in de hoek','Draai de rode lijn terug','Teken een nieuw hoekpunt'],'Daarna teken je met je geodriehoek het andere been.')
+ ];
+ return shuffle(P).slice(0,6).map(f=>f());}
+function genTekenen(){const Ls=shuffle(LET);return [R(15,45),R(46,85),R(95,130),R(131,170),pick([R(20,80),R(100,165)]),pick([R(20,80),R(100,165)])].map((d,i)=>angleDrawQ(d,Ls[i]));}
+function genDriehoekTekenen(){
+ const a=R(30,75),b=R(25,70);const nm=pick([['A','B','C'],['P','Q','R'],['D','E','F']]);
+ const P=[
+  mc('Je wilt een driehoek tekenen. Welke gegevens heb je nodig?','twee hoeken en de zijde ertussen',['alleen twee hoeken','drie zijden en drie hoeken','alleen één zijde'],'Theorie F: met je geodriehoek teken je een driehoek als twee hoeken en de zijde ertussen gegeven zijn.'),
+  mc(`Je tekent △${nm.join('')} met ${nm[0]}${nm[1]} = 5 cm, ∠${nm[0]} = ${a}° en ∠${nm[1]} = ${b}°. Wat teken je eerst?`,`zijde ${nm[0]}${nm[1]} van 5 cm`,[`∠${nm[0]}`,`punt ${nm[2]}`,`een boogje bij ${nm[2]}`],'Je tekent eerst de zijde die gegeven is. Daarna de twee hoeken.'),
+  mc(`Hoe vind je punt ${nm[2]}?`,'De benen van de twee hoeken snijden elkaar in dat punt',[`Je meet 5 cm vanaf ${nm[0]}`,'Je kiest een plek die mooi is','Je zet hem midden boven de zijde'],`Maak de benen langer totdat ze elkaar snijden. Zet daar de letter ${nm[2]}. Gum niets uit.`),
+  angleDrawQ(a,nm[0],{flip:false,q:`Zijde ${nm[0]}${nm[1]} is getekend (naar rechts). Teken bij ${nm[0]} een hoek van ${a}°.<br><small>Tik waar het andere been moet komen.</small>`}),
+  angleDrawQ(b,nm[1],{flip:true,q:`Zijde ${nm[1]}${nm[0]} is getekend (naar links). Teken bij ${nm[1]} een hoek van ${b}°.<br><small>Let op: het been ligt nu links. Tik waar het andere been moet komen.</small>`}),
+  mc('Moet je hulplijnen uitgummen als je een driehoek tekent?','Nee, je laat alles staan',['Ja, alles moet weg','Alleen het boogje','Alleen de letters'],'In het boek staat: Laat alles staan. Gum niets uit.')
+ ];
+ return P;}
+
+/* ===================== §5.5 KIJKHOEKEN ===================== */
+const KIDS=['Sem','Noor','Liv','Daan','Mila','Finn','Zoë','Bram','Yara','Joep','Lina','Mo'];
+const PEEPS=['Petra','Amir','Marloes','Redouan','Pari','Mirjam','Lieke','Frits','Shamilé','John'];
+const KCOL=['#3b82f6','#f59e0b','#14b8a6','#8b5cf6','#ef4444','#22c55e'];
+function kijkScene(who){
+ const W=330,H=280,wy=160,py=228;let px,a1,kh,xL,xR,kids;
+ for(;;){px=R(110,220);a1=R(50,76);kh=R(32,60);const a2=a1+kh;xR=px+(py-wy)/Math.tan(rad(a1));xL=px+(py-wy)/Math.tan(rad(a2));if(xL<25||xR>305||xR-xL<24)continue;
+  const names=shuffle(KIDS);kids=[];let guard=0;
+  while(kids.length<6&&guard++<600){const k={x:R(18,312),y:R(24,wy-24)};const a=dirTo({x:px,y:py},k);const vis=a>a1+9&&a<a2-9,inv=a<a1-9||a>a2+9;if(!vis&&!inv)continue;if(kids.some(q=>Math.hypot(q.x-k.x,q.y-k.y)<40))continue;k.vis=vis;k.n=names[kids.length];kids.push(k);}
+  const nv=kids.filter(k=>k.vis).length;if(kids.length===6&&nv>=1&&nv<=4)break;}
+ const g=SV(W,H),P={x:px,y:py};
+ g.rect(0,0,W,wy,'#bbf7d0');g.rect(0,wy,W,H-wy,'#fef3c7');
+ g.line({x:0,y:wy},{x:xL,y:wy},{w:9,c:'#5b4636'});g.line({x:xR,y:wy},{x:W,y:wy},{w:9,c:'#5b4636'});
+ [a1,a1+kh].forEach(a=>g.line(P,at(P,a,py/Math.sin(rad(a))),{c:INK5,w:1.8,dash:'6 4'}));
+ kids.forEach((k,i)=>{g.dot(k,{r:9,f:KCOL[i],s:INK5});g.text({x:k.x,y:k.y+18},k.n,{fs:10});});
+ g.dot(P,{r:10,f:'#ff5ca8',s:INK5});g.text({x:P.x,y:P.y+22},who,{fs:11});
+ return {html:wrapFig(g.svg()),kids,kh,a1,who};
+}
+function kijkVisQ(S,o={}){const v=S.kids.filter(k=>k.vis).map(k=>k.n),inv=S.kids.filter(k=>!k.vis).map(k=>k.n);
+ const right=v.slice().sort().join(', ');const w=[S.kids.map(k=>k.n).sort().join(', '),inv.slice(0,Math.max(1,v.length)).sort().join(', '),v.length>1?v.slice(1).concat(inv[0]).sort().join(', '):v.concat(inv[0]).sort().join(', ')];
+ return mc(`Welke kinderen kan ${S.who} zien? De kijklijnen zijn al getekend.`,right,w,`Alleen de kinderen tussen de twee kijklijnen kan ${S.who} zien: ${right}.`,Object.assign({ctx:{html:S.html}},o));}
+function kijkCountQ(S,o={}){const n=S.kids.filter(k=>k.vis).length;return num(`Hoeveel kinderen kan ${S.who} zien? De kijklijnen zijn al getekend.`,n,`Tel de kinderen die tussen de twee kijklijnen staan: ${n}.`,Object.assign({ctx:{html:S.html}},o));}
+function kijkHoekQ(S,o={}){return num(`Hieronder zie je de twee kijklijnen van ${S.who} met een gradenboog erop. Hoeveel graden is de kijkhoek?`,S.kh,`De kijkhoek is de hoek tussen de kijklijnen: ${S.kh}°. Je mag 1 of 2 graden verschillen.`,Object.assign({post:'°',tol:2,ctx:{html:readFig(S.kh,{rot:S.a1,flip:false})}},o));}
+function genKijkTheorie(){
+ const S=()=>kijkScene(pick(PEEPS));
+ const P=[
+  mc('Je kijkt door een deuropening. Hoe heten de lijnen vanaf je hoofd precies langs de randen?','kijklijnen',['loodlijnen','evenwijdige lijnen','benen'],'De lijnen langs de randen heten kijklijnen.'),
+  mc('Hoe heet de hoek tussen de twee kijklijnen?','kijkhoek',['rechte hoek','gestrekte hoek','zichthoek'],'De hoek tussen de kijklijnen is de kijkhoek.'),
+  mc('Waar begin je de kijklijnen te tekenen?','vanaf het midden van het hoofd',['vanaf de deur','vanaf de rand van het plaatje','vanaf de voeten'],'Vanaf het midden van het hoofd teken je twee lijnen precies langs de randen.'),
+  kijkHoekQ(S()),kijkHoekQ(S()),kijkHoekQ(S())
+ ];
+ return shuffle(P);}
+function genKijkZien(){
+ const out=[kijkCountQ(kijkScene(pick(PEEPS))),kijkCountQ(kijkScene(pick(PEEPS))),kijkVisQ(kijkScene(pick(PEEPS))),kijkVisQ(kijkScene(pick(PEEPS))),kijkHoekQ(kijkScene(pick(PEEPS)))];
+ out.push(pick([()=>mc('Iemand loopt dichter naar de deuropening. Wat gebeurt er met de kijkhoek?','die wordt groter',['die wordt kleiner','die blijft hetzelfde','die wordt 0°'],'Hoe dichter bij de opening, hoe groter de kijkhoek. Je ziet dan meer.'),()=>mc('Iemand loopt verder van het raam af. Wat gebeurt er met de kijkhoek?','die wordt kleiner',['die wordt groter','die blijft hetzelfde','die wordt 180°'],'Hoe verder van de opening, hoe kleiner de kijkhoek. Je ziet dan minder.')])());
+ return shuffle(out);}
+
+/* ===================== §5.6 HOEKEN BEREKENEN (havo) ===================== */
+function crossData(n,o={}){
+ let spans;
+ if(n===2){const x=o.x||pick([R(25,80),R(100,155)]);spans=[x,180-x];}
+ else if(o.right||coin()){const a=R(25,65);spans=shuffle([90,a,90-a]);}
+ else{do{spans=[R(25,100),R(25,100)];spans.push(180-spans[0]-spans[1]);}while(spans[2]<25);}
+ const d0=R(0,179),N=2*n;const regs=[];let s=d0;for(let k=0;k<N;k++){regs.push({start:nrm(s),span:spans[k%n]});s+=spans[k%n];}
+ let i0=0,best=999;regs.forEach((r,k)=>{const m=nrm(r.start+r.span/2);const dd=Math.abs(sdiff(m,135));if(dd<best){best=dd;i0=k;}});
+ const reg=[];for(let j=0;j<N;j++)reg.push(regs[nrm(i0-j)%N]);
+ const dirs=[];for(let k=0;k<n;k++)dirs.push(nrm(d0+spans.slice(0,k).reduce((a,b)=>a+b,0)));
+ return {n,N,dirs,reg,L:o.L||pick(['A','B','C','G','Q','S','M','V'])};
+}
+function crossFig(D,given={},q=null){
+ const W=300,H=250,V={x:150,y:125},len=118;const g=SV(W,H);
+ D.dirs.forEach(d=>g.line(at(V,d,len),at(V,d+180,len)));
+ D.reg.forEach((r,j)=>{const mid=r.start+r.span/2;const rr=(given[j]!=null&&r.span===90)?27:Math.min(48,Math.max(17,10/Math.sin(rad(r.span/2))));
+  if(given[j]!=null){if(r.span===90)g.sq(V,r.start,13);else g.arc(V,r.start,r.start+r.span,rr+14);if(given[j]!==true)g.text(at(V,mid,rr+32),given[j]===90?'':given[j]+'°',{c:'#e11d48',fs:12});}
+  if(q===j)g.text(at(V,mid,rr+30),'?',{c:'#2563eb',fs:14});
+  g.text(at(V,mid,rr),j+1,{fs:11,c:'#475569'});});
+ let bj=0;D.reg.forEach((r,j)=>{if(given[j]==null&&q!==j&&r.span>D.reg[bj].span)bj=j;});
+ g.dot(V,{r:3});g.text(at(V,D.reg[bj].start+D.reg[bj].span/2,62),D.L,{it:true,fs:15});
+ return wrapFig(g.svg());}
+const an=(L,s)=>`∠${L}${sub(s)}`;
+function twoLineQ(){const D=crossData(2),L=D.L,g=R(0,3);let k;do{k=R(0,3);}while(k===g);const v=D.reg[g].span,ans=D.reg[k].span;
+ const opp=(k-g+4)%4===2;const fig=crossFig(D,{[g]:v},k);
+ const pair=[g,k].sort((a,b)=>a-b).map(x=>x+1).join('');
+ return num(`Lijnen snijden elkaar in punt ${L}. In de figuur is ${an(L,g+1)} = ${v}°. Bereken ${an(L,k+1)}.`,ans,opp?`${an(L,k+1)} = ${an(L,g+1)} = ${v}° (overstaande hoeken)`:`${an(L,pair)} is een gestrekte hoek, dus ${an(L,k+1)} = 180 − ${v} = ${ans}° (gestrekte hoek)`,{post:'°',ctx:{html:fig}});}
+function genTweeLijnen(){
+ const out=[twoLineQ(),twoLineQ(),twoLineQ(),twoLineQ()];
+ {const D=crossData(2),L=D.L,k=R(0,3);out.push(mc(`Welke hoek is de overstaande hoek van ${an(L,k+1)}?`,an(L,(k+2)%4+1),[an(L,(k+1)%4+1),an(L,(k+3)%4+1),an(L,k+1)],`Overstaande hoeken liggen tegenover elkaar. ${an(L,k+1)} ligt tegenover ${an(L,(k+2)%4+1)}.`,{ctx:{html:crossFig(D)}}));}
+ out.push(mc('Wat weet je van overstaande hoeken?','Ze zijn even groot',['Ze zijn samen 180°','Ze zijn samen 90°','Ze zijn allebei recht'],'Overstaande hoeken zijn even groot.'));
+ return shuffle(out);}
+function threeLineQ(D,ask,gj){
+ const L=D.L,a=D.reg[gj].span,b=D.reg[gj+1].span,c=180-a-b;const gv={[gj]:a,[gj+1]:b};const t=x=>an(L,x+1);
+ const giv=`In de figuur is ${t(gj)} = ${a}° en ${t(gj+1)} = ${b}°.`;
+ const ctx={html:crossFig(D,gv,ask==='sum'?null:ask)};
+ if(ask==='sum')return num(`${giv} Bereken ${an(L,`${gj+1}${gj+2}`)}.`,a+b,`${an(L,`${gj+1}${gj+2}`)} = ${t(gj)} + ${t(gj+1)} = ${a} + ${b} = ${a+b}°`,{post:'°',ctx});
+ const k=ask,rel=(k-gj+6)%6;
+ const u= rel===2?`${an(L,`${gj+1}${gj+2}${gj+3}`)} is een gestrekte hoek, dus ${t(k)} = 180 − ${a} − ${b} = ${c}° (gestrekte hoek)`
+  : rel===3?`${t(k)} = ${t(gj)} = ${a}° (overstaande hoeken)`
+  : rel===4?`${t(k)} = ${t(gj+1)} = ${b}° (overstaande hoeken)`
+  : `Eerst ${t(gj+2)} = 180 − ${a} − ${b} = ${c}° (gestrekte hoek). Dan ${t(k)} = ${t(gj+2)} = ${c}° (overstaande hoeken)`;
+ return num(`${giv} Bereken ${t(k)}.`,D.reg[k].span,u,{post:'°',ctx});}
+function genDrieLijnen(){
+ const out=[];
+ for(let i=0;i<6;i++){const D=crossData(3,{right:i<2});const gj=R(0,3);const asks=[gj+2,(gj+3)%6,(gj+4)%6,(gj+5)%6,'sum'];out.push(threeLineQ(D,i===5?'sum':pick(asks.slice(0,4)),gj));}
+ return out;}
+function genRegels(){
+ const L=pick(['A','B','C','G']);
+ const P=[
+  ()=>mc(`Er staat: ${an(L,1)} = ${an(L,3)}. Welke regel gebruik je?`,'overstaande hoeken',['gestrekte hoek','rechte hoek','hoekensom driehoek'],'Overstaande hoeken zijn even groot.'),
+  ()=>mc(`Er staat: ${an(L,1)} + ${an(L,2)} = 180°. Welke regel gebruik je?`,'gestrekte hoek',['overstaande hoeken','rechte hoek','volle hoek'],'Een gestrekte hoek is 180°.'),
+  ()=>mc(`Bij ${an(L,1)} staat een rechthoekteken. Wat weet je?`,`${an(L,1)} = 90° (rechte hoek)`,[`${an(L,1)} = 180° (gestrekte hoek)`,`${an(L,1)} = 45°`,'niets'],'Een rechte hoek is 90°.'),
+  ()=>mc('Wat zet je in je uitwerking tussen haakjes achter een berekening?','welke regel je hebt gebruikt',['je naam','het antwoord nog een keer','de letter van de figuur'],'Bijvoorbeeld: ∠A2 = 180 − 42 = 138° (gestrekte hoek).'),
+  ()=>mc(`Hoe spreek je ${an(L,1)} uit?`,`hoek ${L} één`,[`${L} hoek`,`hoek één ${L}`,`${L} tot de eerste`],`${an(L,1)} spreek je uit als hoek ${L} één.`),
+  ()=>{const a=R(40,120),b=R(40,120),c=R(30,90);const d=360-a-b-c;return d>10?num(`Om punt ${L} liggen vier hoeken. Drie hoeken zijn ${a}°, ${b}° en ${c}°. Hoeveel graden is de vierde hoek?`,d,`Alle hoeken om een punt vormen samen een volle hoek: 360 − ${a} − ${b} − ${c} = ${d}°.`,{post:'°'}):num('Hoeveel graden is een volle hoek?',360,'Een volle hoek is 360°.',{post:'°'});},
+  ()=>{const x=R(20,160);return num(`${an(L,`12`)} is een gestrekte hoek en ${an(L,1)} = ${x}°. Bereken ${an(L,2)}.`,180-x,`${an(L,2)} = 180 − ${x} = ${180-x}° (gestrekte hoek)`,{post:'°'});},
+  ()=>twoLineQ()
+ ];
+ return shuffle(P).slice(0,6).map(f=>f());}
+
+/* ===================== §5.7 HOEKENSOM DRIEHOEK ===================== */
+function triPts(a,b){const t=Math.sin(rad(b))/Math.sin(rad(a+b));return [{x:0,y:0},{x:1,y:0},{x:t*Math.cos(rad(a)),y:t*Math.sin(rad(a))}];}
+function triFig(nm,ang,o={}){
+ let P=triPts(ang[0],ang[1]);const r=rad(R(0,359)),mir=coin()?-1:1;P=P.map(q=>({x:mir*(q.x*Math.cos(r)-q.y*Math.sin(r)),y:q.x*Math.sin(r)+q.y*Math.cos(r)}));
+ const S=fitPts(P,300,225,44),g=SV(300,225);g.poly(S,{f:o.fill||'#ecdcff'});
+ const G={x:(S[0].x+S[1].x+S[2].x)/3,y:(S[0].y+S[1].y+S[2].y)/3};
+ S.forEach((V,i)=>{const P2=S[(i+1)%3],Q2=S[(i+2)%3];const dx=V.x-G.x,dy=V.y-G.y,l=Math.hypot(dx,dy)||1;g.text({x:V.x+dx/l*19,y:V.y+dy/l*19},nm[i],{it:true,fs:15});
+  if(o.show&&o.show[i])angMark(g,V,P2,Q2,{t:ang[i]===90?'':ang[i]+'°',right:ang[i]===90});
+  else if(o.q===i)angMark(g,V,P2,Q2,{t:'?',c:'#2563eb',tc:'#2563eb'});});
+ return wrapFig(g.svg());}
+const TRI=[['A','B','C'],['D','E','F'],['P','Q','R'],['K','L','M'],['S','T','U']];
+function hoekensomQ(withFig){
+ const nm=pick(TRI);let a,b;do{a=R(15,115);b=R(15,115);}while(a+b>165);const c=180-a-b;
+ const order=shuffle([0,1,2]);const ang=[];ang[order[0]]=a;ang[order[1]]=b;ang[order[2]]=c;const q=order[2];
+ const gv=order.slice(0,2).map(i=>`∠${nm[i]} = ${ang[i]}°`).join(' en ');
+ return num(`Van △${nm.join('')} is ${gv}. Bereken ∠${nm[q]}.`,c,`∠${nm[q]} = 180 − ${a} − ${b} = ${c}° (hoekensom driehoek)`,{post:'°',ctx:withFig?{html:triFig(nm,ang,{show:[0,1,2].map(i=>i!==q),q})}:null});}
+function genHoekensom(){
+ const out=[hoekensomQ(true),hoekensomQ(true),hoekensomQ(true),hoekensomQ(false),hoekensomQ(false)];
+ out.push(pick([()=>num('Hoeveel graden zijn de hoeken in een driehoek samen?',180,'In elke driehoek is de som van de drie hoeken 180°. Dat heet de hoekensom driehoek.',{post:'°'}),()=>mc('Je scheurt de drie hoeken van een driehoek af en legt ze tegen elkaar. Wat krijg je?','een gestrekte hoek',['een rechte hoek','een volle hoek','een scherpe hoek'],'Samen vormen ze een gestrekte hoek: 180°.')])());
+ return shuffle(out);}
+function genSoortDriehoek(){
+ const P=[
+  ()=>{const x=R(15,75);return num(`In een rechthoekige driehoek is één van de scherpe hoeken ${x}°. Hoeveel graden is de andere scherpe hoek?`,90-x,`180 − 90 − ${x} = ${90-x}° (hoekensom driehoek)`,{post:'°',ctx:{html:triFig(['A','B','C'],[90,x,90-x],{show:[true,true,false],q:2})}});},
+  ()=>num('In een gelijkzijdige driehoek zijn alle hoeken even groot. Hoe groot is elke hoek?',60,'180 : 3 = 60°',{post:'°'}),
+  ()=>{const p=R(20,75);return num(`Van △PQR zijn ∠P en ∠Q even groot. ∠P = ${p}°. Bereken ∠R.`,180-2*p,`∠Q = ∠P = ${p}°, dus ∠R = 180 − ${p} − ${p} = ${180-2*p}° (hoekensom driehoek)`,{post:'°'});},
+  ()=>{const r=pick([40,50,60,70,80,100,110,120,130]);return num(`Van △PQR zijn ∠P en ∠Q even groot. ∠R = ${r}°. Bereken ∠P.`,(180-r)/2,`∠P + ∠Q = 180 − ${r} = ${180-r}°. Ze zijn even groot: ${180-r} : 2 = ${(180-r)/2}°.`,{post:'°'});},
+  ()=>mc('Kan een driehoek twee stompe hoeken hebben?','Nee',['Ja','Alleen als hij groot is'],'Twee stompe hoeken zijn samen al meer dan 180°. Dat kan niet.'),
+  ()=>mc('Kan een driehoek twee rechte hoeken hebben?','Nee',['Ja','Alleen een gelijkzijdige driehoek'],'90° + 90° = 180°. Voor de derde hoek blijft dan niets over.'),
+  ()=>mc('Kan een driehoek drie scherpe hoeken hebben?','Ja',['Nee'],'Bijvoorbeeld 60°, 60° en 60°.'),
+  ()=>{const a=R(15,40),b=R(15,40);const c=180-a-b;return mc(`Van △DEF is ∠D = ${a}° en ∠E = ${b}°. Wat voor hoek is ∠F?`,'stompe hoek',['scherpe hoek','rechte hoek','gestrekte hoek'],`∠F = 180 − ${a} − ${b} = ${c}°. Dat is tussen 90° en 180°: een stompe hoek.`);}
+ ];
+ return shuffle(P).slice(0,6).map(f=>f());}
+function multiData(kind){
+ let B,C,A12,A2;
+ for(;;){B=R(30,75);C=R(30,75);A12=180-B-C;if(A12<40||A12>110)continue;if(kind==='bis'){if(A12%2)continue;A2=A12/2;}else if(kind==='hoogte')A2=90-B;else A2=R(15,A12-15);break;}
+ const A1=A12-A2,D2=180-A2-B,D1=180-D2;const [pA,pB,pC]=triPts(A12,B);
+ const ux=Math.cos(rad(A2)),uy=Math.sin(rad(A2)),a12=-(pC.x-pB.x),a22=-(pC.y-pB.y),det=ux*a22-a12*uy,u=(pB.x*a22)/det;
+ return {kind,B,C,A12,A2,A1,D1,D2,pts:[pA,pB,pC,{x:u*ux,y:u*uy}]};}
+function multiFig(M){
+ const [A,B,C,D]=fitPts(M.pts,310,235,40),g=SV(310,235);g.poly([A,B,C],{f:'#fde68a'});g.line(A,D);
+ const G={x:(A.x+B.x+C.x)/3,y:(A.y+B.y+C.y)/3};[[A,'A'],[B,'B'],[C,'C']].forEach(([V,n])=>{const dx=V.x-G.x,dy=V.y-G.y,l=Math.hypot(dx,dy);g.text({x:V.x+dx/l*18,y:V.y+dy/l*18},n,{it:true,fs:15});});
+ {const dx=D.x-A.x,dy=D.y-A.y,l=Math.hypot(dx,dy);g.text({x:D.x+dx/l*16,y:D.y+dy/l*16},'D',{it:true,fs:15});}
+ angMark(g,B,A,C,{t:M.B+'°'});angMark(g,C,A,B,{t:M.C+'°'});
+ if(M.kind==='bis'){numAt(g,A,C,D,'×',{c:'#e11d48',fs:13,r:Math.min(70,Math.max(24,14/Math.sin(rad(M.A1/2))))});numAt(g,A,D,B,'×',{c:'#e11d48',fs:13,r:Math.min(70,Math.max(24,14/Math.sin(rad(M.A2/2))))});}
+ if(M.kind==='hoogte')angMark(g,D,A,B,{right:true});
+ if(M.kind==='geg')angMark(g,A,D,B,{t:M.A2+'°',r:Math.min(60,Math.max(28,16/Math.sin(rad(M.A2/2))))});
+ numAt(g,A,C,D,'1');numAt(g,A,D,B,'2');const rd=M.kind==='hoogte'?{r:27}:{};numAt(g,D,C,A,'1',rd);numAt(g,D,A,B,'2',rd);g.dot(D,{r:3});
+ return wrapFig(g.svg());}
+function multiQs(kind){
+ const M=multiData(kind),ctx={html:multiFig(M)},A=n=>an('A',n),Dd=n=>an('D',n);
+ const intro=`In △ABC is ∠B = ${M.B}° en ∠C = ${M.C}°. `+(kind==='bis'?`Verder is ${A(1)} = ${A(2)}.`:kind==='hoogte'?'AD staat loodrecht op BC.':`Verder is ${A(2)} = ${M.A2}°.`);
+ const o=x=>({post:'°',ctx,pts:x||1});
+ if(kind==='bis')return [
+  num(`${intro} Bereken ${A(12)}.`,M.A12,`In △ABC is ${A(12)} = 180 − ${M.B} − ${M.C} = ${M.A12}° (hoekensom driehoek)`,o()),
+  num(`${intro} Bereken ${A(1)}.`,M.A1,`${A(1)} = ${A(2)} = ${M.A12} : 2 = ${M.A1}°`,o()),
+  num(`${intro} Bereken ${Dd(1)} in △ADC.`,M.D1,`${A(1)} = ${M.A1}°. In △ADC is ${Dd(1)} = 180 − ${M.A1} − ${M.C} = ${M.D1}° (hoekensom driehoek)`,o())];
+ if(kind==='hoogte')return [
+  num(`${intro} Bereken ${A(2)} in △ABD.`,M.A2,`In △ABD is ${Dd(2)} = 90°. ${A(2)} = 180 − 90 − ${M.B} = ${M.A2}° (hoekensom driehoek)`,o()),
+  num(`${intro} Bereken ${A(1)} in △ADC.`,M.A1,`In △ADC is ${Dd(1)} = 90°. ${A(1)} = 180 − 90 − ${M.C} = ${M.A1}° (hoekensom driehoek)`,o()),
+  num(`${intro} Bereken ${A(12)}.`,M.A12,`${A(12)} = ${M.A1} + ${M.A2} = ${M.A12}°. Controle: 180 − ${M.B} − ${M.C} = ${M.A12}.`,o())];
+ return [
+  num(`${intro} Bereken ${A(1)}.`,M.A1,`In △ABC is ${A(12)} = 180 − ${M.B} − ${M.C} = ${M.A12}° (hoekensom driehoek). ${A(1)} = ${M.A12} − ${M.A2} = ${M.A1}°`,o()),
+  num(`${intro} Bereken ${Dd(2)} in △ABD.`,M.D2,`In △ABD is ${Dd(2)} = 180 − ${M.A2} − ${M.B} = ${M.D2}° (hoekensom driehoek)`,o()),
+  num(`${intro} Bereken ${Dd(1)}.`,M.D1,`${Dd(12)} is een gestrekte hoek: ${Dd(1)} = 180 − ${M.D2} = ${M.D1}° (gestrekte hoek)`,o())];
+}
+function genMeerdere(){const k=shuffle(['bis','hoogte','geg']);return multiQs(k[0]).concat(multiQs(k[1]));}
+
+/* ===================== WERELDEN H5 ===================== */
+const WORLDS5=[
+ {id:'w51',title:'§5.1 Lijnen',sub:'Lijnstuk, loodrecht en evenwijdig',icon:'📏',color:'#6c3ce0',levels:[
+  {id:'5.1a',name:'Lijnen en tekens',icon:'📖',gen:genLijnBegrip,leer:UL(['Een <b>lijnstuk</b> AB heeft twee eindpunten. Een <b>halve lijn</b> heeft één eindpunt. Een <b>lijn</b> heeft geen eindpunten.','Lijn p en lijn q staan <b>loodrecht</b> op elkaar: dat zie je aan het <b>rechthoekteken</b>. q is een <b>loodlijn</b> van p. Je schrijft <b>q ⊥ p</b>.','Lijn c en lijn d zijn <b>evenwijdig</b>: dat zie je aan de <b>evenwijdigheidspijltjes</b>. Je schrijft <b>c // d</b>.','Je geodriehoek heeft één rechte hoek en evenwijdige lijnen. Daarmee controleer en teken je.'])},
+  {id:'5.1b',name:'Loodrecht of evenwijdig?',icon:'🔍',gen:genLijnHerken,leer:UL(['Tel de hokjes: lijn p gaat bijvoorbeeld 2 naar rechts en 1 omhoog.','Een <b>evenwijdige</b> lijn gaat precies even schuin: ook 2 naar rechts en 1 omhoog.','Een <b>loodlijn</b> is een kwartslag gedraaid: 1 naar rechts en 2 omlaag (of 1 naar links en 2 omhoog).','Controleer met de rechte hoek van je geodriehoek.'])},
+  {id:'5.1c',name:'Lijnen tekenen',icon:'✏️',gen:genLijnTekenen,leer:UL(['Leg je geodriehoek zo neer dat de middellijn (bij de 0) precies op lijn l ligt en de rand door punt A gaat: zo teken je een <b>loodlijn</b>.','Voor een <b>evenwijdige</b> lijn leg je een van de evenwijdige lijnen op je geodriehoek op lijn p en schuif je tot de rand door punt M gaat.','Zet het rechthoekteken of de evenwijdigheidspijltjes en de letter erbij.','Hier in de app tik je een tweede roosterpunt aan waar de lijn door moet.'])}
+ ]},
+ {id:'w52',title:'§5.2 Hoeken',sub:'Scherp, recht, stomp, gestrekt, vol',icon:'📐',color:'#ff5ca8',levels:[
+  {id:'5.2a',name:'Soorten hoeken',icon:'🔺',gen:genSoorten,leer:UL(['<b>scherpe</b> hoek: kleiner dan 90°','<b>rechte</b> hoek: 90° (rechthoekteken)','<b>stompe</b> hoek: tussen 90° en 180°','<b>gestrekte</b> hoek: 180° (een rechte lijn)','<b>volle</b> hoek: 360° (helemaal rond)'])},
+  {id:'5.2b',name:'Benen, hoekpunt en klok',icon:'⏰',gen:genHoekBegrip,leer:UL(['Elke hoek heeft twee <b>benen</b>. De benen beginnen in het <b>hoekpunt</b>.','Een hoek meet je in <b>graden</b>. In plaats van hoek L schrijf je <b>∠L</b>.','Op een klok zit tussen twee getallen 30°. Om 3 uur maken de wijzers een rechte hoek, om 6 uur een gestrekte hoek.'])}
+ ]},
+ {id:'w53',title:'§5.3 Hoeken meten',sub:'Koershoekmeter en geodriehoek',icon:'🧭',color:'#14b8a6',levels:[
+  {id:'5.3a',name:'De koershoekmeter',icon:'🧭',gen:genKoers,leer:'Op de <b>koershoekmeter</b> staan 360 streepjes: elk streepje is één graad. De rode lijn op de noordpijl heet de <b>beginstand</b>.<br><br><b>Werkschema Hoeken meten met de koershoekmeter</b><ol>'+MEETK.map(s=>'<li>'+s+'</li>').join('')+'</ol>Je antwoord mag 1 of 2 graden verschillen.'},
+  {id:'5.3b',name:'Meten met de geodriehoek',icon:'📐',gen:genGeoMeten,leer:'Op de <b>gradenboog</b> van je geodriehoek staan bij elk streepje van tien twee getallen, bijvoorbeeld 20 en 160.<br><br><b>Werkschema Hoeken meten met de geodriehoek</b><ol>'+MEETG.map(s=>'<li>'+s+'</li>').join('')+'</ol>In de app: <span style="color:#0f766e">groene getallen</span> buiten, <span style="color:#2563eb">blauwe getallen</span> binnen. Begin te tellen bij de 0 die op het been ligt.'},
+  {id:'5.3c',name:'Meten: alles door elkaar',icon:'🎯',gen:genMetenMix,leer:UL(['Kijk eerst: is de hoek scherp of stomp?','Lees af bij het been onder de gradenboog of bij de rode lijn.','Kies het getal dat past bij scherp (kleiner dan 90) of stomp (groter dan 90).'])}
+ ]},
+ {id:'w54',title:'§5.4 Hoeken tekenen',sub:'Hoeken en driehoeken tekenen',icon:'✍️',color:'#f59e0b',dark:true,levels:[
+  {id:'5.4a',name:'Werkschema\'s',icon:'📋',gen:genTekenTheorie,leer:'<b>Werkschema Hoeken tekenen met de koershoekmeter</b><ol>'+TEKK.map(s=>'<li>'+s+'</li>').join('')+'</ol><b>Werkschema Hoek tekenen met de geodriehoek</b><ol>'+TEKG.map(s=>'<li>'+s+'</li>').join('')+'</ol>'},
+  {id:'5.4b',name:'Hoeken tekenen',icon:'🖊️',gen:genTekenen,leer:UL(['De gradenboog ligt al met de 0 op het hoekpunt.','Begin te tellen bij de 0 die op het getekende been ligt.','Ligt het been naar rechts? Gebruik de buitenste, groene getallen. Ligt het naar links? Gebruik de binnenste, blauwe getallen.','Controleer: moet de hoek scherp of stomp zijn?'])},
+  {id:'5.4c',name:'Driehoek tekenen',icon:'🔻',gen:genDriehoekTekenen,leer:'<b>Theorie F – Driehoek tekenen</b> (havo)'+UL(['Met je geodriehoek teken je een driehoek als <b>twee hoeken en de zijde ertussen</b> gegeven zijn.','Teken eerst de zijde, bijvoorbeeld AB = 3 cm.','Teken ∠A en ∠B.','De benen snijden elkaar in punt C. Zet daar de letter C. Laat alles staan, gum niets uit.'])}
+ ]},
+ {id:'w55',title:'§5.5 Kijkhoeken',sub:'Kijklijnen en wie je kunt zien',icon:'👀',color:'#3b82f6',levels:[
+  {id:'5.5a',name:'Kijklijnen en kijkhoek',icon:'👁️',gen:genKijkTheorie,leer:'<b>Theorie G – Kijkhoek</b>'+UL(['Vanaf het midden van het hoofd teken je twee lijnen precies langs de randen van de opening. Dat zijn de <b>kijklijnen</b>.','De hoek tussen de kijklijnen is de <b>kijkhoek</b>.','Wat tussen de kijklijnen ligt, kun je zien.'])},
+  {id:'5.5b',name:'Wie kun je zien?',icon:'🚪',gen:genKijkZien,leer:UL(['Teken de kijklijnen precies langs de randen.','Kijk welke mensen binnen de kijkhoek liggen.','Loop je dichter naar de opening, dan wordt de kijkhoek groter.'])}
+ ]},
+ {id:'w56',title:'§5.6 Hoeken berekenen',sub:'havo · overstaande hoeken',icon:'✖️',color:'#ef4444',levels:[
+  {id:'5.6a',name:'Twee snijdende lijnen',icon:'❌',gen:genTweeLijnen,leer:'<b>Theorie H – Overstaande hoeken</b>'+UL(['Lijn p en q snijden elkaar in A. Je krijgt vier hoeken: ∠A<sub>1</sub>, ∠A<sub>2</sub>, ∠A<sub>3</sub> en ∠A<sub>4</sub>.','∠A<sub>1</sub> en ∠A<sub>3</sub> liggen tegenover elkaar: <b>overstaande hoeken</b>. Ze zijn even groot.','Twee hoeken naast elkaar op een lijn vormen een <b>gestrekte hoek</b>: samen 180°.','∠A<sub>1</sub> spreek je uit als "hoek A één".'])},
+  {id:'5.6b',name:'Drie snijdende lijnen',icon:'✳️',gen:genDrieLijnen,leer:UL(['Overstaande hoeken zijn even groot (overstaande hoeken).','Een gestrekte hoek is 180° (gestrekte hoek).','Een rechte hoek is 90° (rechte hoek).','Voorbeeld: ∠G<sub>12</sub> = 180°, dus ∠G<sub>1</sub> = 180 − 33 = 147°.'])},
+  {id:'5.6c',name:'Regels en uitwerking',icon:'📝',gen:genRegels,leer:UL(['Zet in je uitwerking tussen haakjes welke regel je hebt gebruikt.','∠C<sub>5</sub> = ∠C<sub>2</sub> = 29° (overstaande hoeken)','∠C<sub>12</sub> = 180° (gestrekte hoek)','Alle hoeken om een punt zijn samen 360° (volle hoek).'])}
+ ]},
+ {id:'w57',title:'§5.7 Hoekensom driehoek',sub:'Samen 180°',icon:'🔺',color:'#22c55e',dark:true,levels:[
+  {id:'5.7a',name:'Hoekensom',icon:'➕',gen:genHoekensom,leer:'<b>Theorie I – Som van de hoeken in een driehoek</b>'+UL(['In elke driehoek is de som van de drie hoeken <b>180°</b>. Dit heet de <b>hoekensom driehoek</b>.','Van △DEF is ∠D = 40° en ∠F = 63°:<br>∠E = 180 − 40 − 63 = 77° (hoekensom driehoek)'])},
+  {id:'5.7b',name:'Bijzondere driehoeken',icon:'📐',gen:genSoortDriehoek,leer:UL(['Rechthoekige driehoek: één hoek is 90°. De andere twee zijn samen 90°.','Gelijkzijdige driehoek: alle hoeken 60°.','Twee hoeken even groot? Deel wat overblijft door 2.','Een driehoek kan nooit twee stompe of twee rechte hoeken hebben.'])},
+  {id:'5.7c',name:'Meerdere driehoeken',icon:'🔻',gen:genMeerdere,leer:'<b>Theorie J – Figuren met meerdere driehoeken</b> (havo)'+UL(['Je hebt vaak tussenstappen nodig.','Begin in de driehoek waar je twee hoeken van weet.','Regels: recht 90°, gestrekt 180°, overstaande hoeken even groot, hoekensom driehoek 180°.','Voorbeeld: ∠A<sub>12</sub> = 180 − 30 − 52 = 98°, ∠A<sub>1</sub> = 98 : 2 = 49°, ∠D<sub>1</sub> = 180 − 52 − 49 = 79°, ∠D<sub>2</sub> = 180 − 79 = 101°.'])}
+ ]}
+];
+WORLDS5.forEach(w=>w.levels.forEach(l=>l.world=w));
+
+/* ===================== SPIEKBRIEF H5 ===================== */
+const SPIEK5=[
+ ['§5.1 Lijnen','Een <b>lijnstuk</b> AB heeft twee eindpunten. Een <b>halve lijn</b> heeft één eindpunt. Een <b>lijn</b> heeft geen eindpunten.<br><br>Lijn p en lijn q staan <b>loodrecht</b> op elkaar: dat zie je aan het <b>rechthoekteken</b>. q is een <b>loodlijn</b> van p: <b>q ⊥ p</b>. Je geodriehoek heeft één rechte hoek; daarmee controleer en teken je loodlijnen.<br><br>Lijn c en lijn d zijn <b>evenwijdig</b>: dat zie je aan de <b>evenwijdigheidspijltjes</b>: <b>c // d</b>. Met de evenwijdige lijnen op je geodriehoek controleer en teken je evenwijdige lijnen.'],
+ ['§5.2 Hoeken','Elke hoek heeft twee <b>benen</b>. De benen beginnen in het <b>hoekpunt</b>. Een hoek meet je in <b>graden</b>. Hoek L schrijf je als <b>∠L</b>.'+UL(['<b>scherpe</b> hoek: kleiner dan 90°','<b>rechte</b> hoek: 90°','<b>stompe</b> hoek: tussen 90° en 180°','<b>gestrekte</b> hoek: 180°','<b>volle</b> hoek: 360°'])],
+ ['§5.3 Hoeken meten','<b>Werkschema Hoeken meten met de koershoekmeter</b><ol>'+MEETK.map(s=>'<li>'+s+'</li>').join('')+'</ol><b>Werkschema Hoeken meten met de geodriehoek</b> (havo)<ol>'+MEETG.map(s=>'<li>'+s+'</li>').join('')+'</ol>Meten mag 1 of 2 graden verschillen.'],
+ ['§5.4 Hoeken tekenen','<b>Werkschema Hoeken tekenen met de koershoekmeter</b><ol>'+TEKK.map(s=>'<li>'+s+'</li>').join('')+'</ol><b>Werkschema Hoek tekenen met de geodriehoek</b> (havo)<ol>'+TEKG.map(s=>'<li>'+s+'</li>').join('')+'</ol><b>Driehoek tekenen</b> (havo): twee hoeken en de zijde ertussen gegeven. Teken eerst de zijde, dan de twee hoeken. De benen snijden elkaar in het derde hoekpunt. Gum niets uit.'],
+ ['§5.5 Kijkhoeken','De lijnen vanaf het midden van het hoofd precies langs de randen zijn de <b>kijklijnen</b>. De hoek tussen de kijklijnen is de <b>kijkhoek</b>. Wat tussen de kijklijnen ligt, kun je zien.'],
+ ['§5.6 Hoeken berekenen (havo)','∠V<sub>1</sub> en ∠V<sub>3</sub> liggen tegenover elkaar: <b>overstaande hoeken</b>, die zijn even groot.<br>Regels:'+UL(['Overstaande hoeken zijn even groot (overstaande hoeken).','Een gestrekte hoek is 180° (gestrekte hoek).','Een rechte hoek is 90° (rechte hoek).'])+'Zet de regel tussen haakjes achter je berekening.<br>Voorbeeld: ∠C<sub>12</sub> = 180°, dus ∠C<sub>2</sub> = 180 − 151 = 29° (gestrekte hoek). ∠C<sub>5</sub> = ∠C<sub>2</sub> = 29° (overstaande hoeken).'],
+ ['§5.7 Hoekensom driehoek','In elke driehoek is de som van de drie hoeken 180° (<b>hoekensom driehoek</b>).<br>∠R = 180 − 56 − 21 = 103° (hoekensom driehoek).<br><br><b>Meerdere driehoeken</b> (havo): gebruik tussenstappen en de regels rechte hoek, gestrekte hoek, overstaande hoeken en hoekensom driehoek.']
+];
+
+/* ===================== OEFENTOETSEN H5 ===================== */
+function makeToets5(t){
+ const O=[];
+ {const q1=pick([['Hoe heet een lijn met twee eindpunten?',[/lijn\s*stuk/],'lijnstuk'],['Hoe heet een lijn met één eindpunt?',[/halve\s*lijn/],'halve lijn']]);
+  const q2=pick([['Welk teken gebruik je voor "staat loodrecht op"?','⊥',['//','∠','=']],['Welk teken gebruik je voor "is evenwijdig aan"?','//',['⊥','∠','=']]]);
+  O.push({ctx:null,parts:[txt(q1[0],q1[1],q1[2],'Lijnstuk: twee eindpunten. Halve lijn: één eindpunt. Lijn: geen eindpunten.'),mc(q2[0],q2[1],q2[2],'⊥ betekent loodrecht, // betekent evenwijdig.')]});}
+ {const a=lineDrawQ('perp'),b=lineDrawQ('par');a.pts=2;b.pts=2;O.push({ctx:null,parts:[a,b]});}
+ {const ds=shuffle([R(20,80),90,R(100,170),180,360]).slice(0,3);const Ls=shuffle(LET);O.push({ctx:{text:'Wat voor soort hoek is het?'},parts:ds.map((d,i)=>soortQ(d,Ls[i]))});}
+ {O.push({ctx:{text:'Meet de hoeken. Je antwoord mag 1 of 2 graden verschillen.'},parts:[readQ(R(20,80),'P'),readQ(R(100,165),'Q'),koersQ(R(30,160),'R')]});}
+ {const a=angleDrawQ(R(25,80),'S'),b=angleDrawQ(R(100,165),'T');a.pts=2;b.pts=2;O.push({ctx:null,parts:[a,b]});}
+ {const S=kijkScene(pick(PEEPS));O.push({ctx:{text:`${S.who} kijkt door de deuropening naar buiten.`},parts:[kijkCountQ(S),kijkVisQ(S),kijkHoekQ(S)]});}
+ {const D=crossData(3,{right:t%2===0}),gj=R(0,3);O.push({ctx:{text:'Hoeken berekenen (havo). Schrijf de regel erbij.'},parts:[threeLineQ(D,gj+2,gj),threeLineQ(D,(gj+3)%6,gj),threeLineQ(D,(gj+5)%6,gj)]});}
+ {const a=hoekensomQ(true);a.pts=2;const b=pick([genSoortDriehoek,genSoortDriehoek])()[0];O.push({ctx:null,parts:[a,b]});}
+ {const qs=multiQs(['bis','hoogte','geg','bis'][t]);qs[2].pts=2;O.push({ctx:{text:'Figuur met meerdere driehoeken (havo).'},parts:qs});}
+ {const hr=pick([1,2,4,5,7,8,10,11,3,6]);const ang=Math.min(30*hr,360-30*hr);O.push({ctx:null,parts:[mc(`Wat voor hoek maken de wijzers om ${hr} uur?`,soort(ang)+' hoek',SOORTEN.filter(s=>s!==soort(ang)&&s!=='volle').map(s=>s+' hoek'),`Tussen twee getallen zit 30°. Om ${hr} uur: ${ang}°.`,{ctx:{html:clockFig(hr)}})]});}
+ return O;
+}
+
+'use strict';
 const KEY='wiskunde-h3-oefenwereld-v1';
 const UNLOCK_ALL=/[?&]unlock/.test(location.search);
 function load(){try{return Object.assign({lv:{},toets:{},coins:0},JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){return {lv:{},toets:{},coins:0};}}
 let SAVE=load();
 function store(){try{localStorage.setItem(KEY,JSON.stringify(SAVE));}catch(e){}}
 const app=document.getElementById('app');
-const allLevels=()=>WORLDS.flatMap(w=>w.levels);
-const h3Levels=()=>WORLDS.filter(w=>!w.optional).flatMap(w=>w.levels);
+function spiekExtra3(box){const ex=h('div','opg');ex.innerHTML='<h3>Voorbeeld assenstelsel</h3>';ex.appendChild(figEl({grid:COORD(3),pts:[{l:'K',x:3,y:-2},{l:'L',x:-1.5,y:2},{l:'M',x:-1,y:-2.5}],labeled:true}));ex.appendChild(h('p','','K(3, −2) is een roosterpunt. L(−1½, 2) en M(−1, −2½) niet.'));box.appendChild(ex);}
+const CHAPTERS=[
+ {id:'h3',tab:'H3 Assenstelsel',title:'H3 Assenstelsel',sub:'§3.2 t/m §3.6',worlds:WORLDS,toets:makeToets,spiek:SPIEK,key:t=>String(t),tsub:'H3 §3.2 t/m §3.6 · rekenmachine mag · schrijf je berekening op papier',extra:spiekExtra3},
+ {id:'h5',tab:'H5 Lijnen en hoeken',title:'H5 Lijnen en hoeken',sub:'§5.1 t/m §5.7',worlds:WORLDS5,toets:makeToets5,spiek:SPIEK5,key:t=>'h5-'+t,tsub:'H5 §5.1 t/m §5.7 · schrijf de berekening en de regel op papier',extra:null}
+];
+CHAPTERS.forEach(c=>c.worlds.forEach(w=>{w.chapter=c;w.levels.forEach(l=>l.world=w);}));
+let CH=CHAPTERS.find(c=>c.id===SAVE.ch)||CHAPTERS[1];
+const allLevels=()=>CHAPTERS.flatMap(c=>c.worlds.flatMap(w=>w.levels));
+const mainLevels=c=>c.worlds.filter(w=>!w.optional).flatMap(w=>w.levels);
 const stars=id=>(SAVE.lv[id]&&SAVE.lv[id].stars)||0;
 const passed=id=>stars(id)>=2;
 function unlocked(L){
   if(UNLOCK_ALL)return true;
-  const chain=L.world.optional?L.world.levels:h3Levels();
+  const chain=L.world.optional?L.world.levels:mainLevels(L.world.chapter);
   const i=chain.indexOf(L);return i===0||passed(chain[i-1].id);
 }
-const toetsOpen=()=>UNLOCK_ALL||h3Levels().every(l=>passed(l.id));
+const toetsOpen=c=>UNLOCK_ALL||mainLevels(c).every(l=>passed(l.id));
 const starStr=n=>[1,2,3].map(i=>`<span class="${i<=n?'':'off'}">⭐</span>`).join('');
 function confetti(){const E=['⭐','🎉','✨','🟣','🟡','💗'];for(let i=0;i<36;i++){const s=h('span','confetti',pick(E));s.style.left=R(0,100)+'vw';s.style.animationDuration=(1.6+Math.random()*1.6)+'s';s.style.animationDelay=(Math.random()*.5)+'s';document.body.appendChild(s);setTimeout(()=>s.remove(),3800);}}
 function ask(msg,yes,cb){const ov=h('div','ov');const sh=h('div','sheet');sh.innerHTML=`<h3><span class="ico" style="background:var(--yellow)">🤔</span>Even checken</h3><p style="margin:12px 0 18px;font-size:16px">${msg}</p>`;const y=h('button','btn pink',yes);y.onclick=()=>{close();cb();};const n=h('button','btn alt','Nee, terug');n.style.marginTop='10px';n.onclick=close;sh.appendChild(y);sh.appendChild(n);ov.appendChild(sh);ov.onclick=e=>{if(e.target===ov)close();};document.body.appendChild(ov);}
@@ -1062,13 +1565,14 @@ let cur=null;
 function renderHome(){
   cur=null;window.scrollTo(0,0);app.innerHTML='';
   const totStars=allLevels().reduce((a,l)=>a+stars(l.id),0);
-  const top=h('div','top');top.innerHTML=`<div class="logo">Wiskunde Oefenwereld<small>H3 Assenstelsel · §3.2 t/m §3.6</small></div><span class="chip-s">⭐ ${totStars}</span><span class="chip-s">🪙 ${SAVE.coins}</span>`;
+  const top=h('div','top');top.innerHTML=`<div class="logo">Wiskunde Oefenwereld<small>Oefenen voor de toets</small></div><span class="chip-s">⭐ ${totStars}</span><span class="chip-s">🪙 ${SAVE.coins}</span>`;
   app.appendChild(top);
-  const H=h3Levels(),done=H.filter(l=>passed(l.id)).length;
-  const hero=h('div','hero');hero.innerHTML=`<b>Op weg naar de toets!</b><p>Haal elk level met minstens 5 van de 6 goed. Dan gaat het volgende open. Als alles klaar is, gaan de 4 oefentoetsen open.</p><div class="bar"><i style="width:${Math.round(done/H.length*100)}%"></i></div><p style="margin-top:6px">${done} van ${H.length} levels gehaald</p>`;
+  const tabs=h('div','chtabs');CHAPTERS.forEach(c=>{const ml=mainLevels(c);const b=h('button','chtab'+(c===CH?' on':''),`${c.tab}<small>${ml.filter(l=>passed(l.id)).length}/${ml.length} levels</small>`);b.onclick=()=>{CH=c;SAVE.ch=c.id;store();renderHome();};tabs.appendChild(b);});app.appendChild(tabs);
+  const H=mainLevels(CH),done=H.filter(l=>passed(l.id)).length;
+  const hero=h('div','hero');hero.innerHTML=`<b>${CH.title}: op weg naar de toets!</b><p>Haal elk level met minstens 5 van de 6 goed. Dan gaat het volgende open. Als alles klaar is, gaan de 4 oefentoetsen open.</p><div class="bar"><i style="width:${Math.round(done/H.length*100)}%"></i></div><p style="margin-top:6px">${done} van ${H.length} levels gehaald</p>`;
   app.appendChild(hero);
-  const sp=h('button','btn alt','📘 Spiekbrief: alle theorie');sp.style.marginTop='14px';sp.onclick=renderSpiek;app.appendChild(sp);
-  WORLDS.forEach(w=>{
+  const sp=h('button','btn alt',`📘 Spiekbrief ${CH.title}`);sp.style.marginTop='14px';sp.onclick=renderSpiek;app.appendChild(sp);
+  CH.worlds.forEach(w=>{
     const sec=h('div','world');
     const n=w.levels.filter(l=>passed(l.id)).length;
     const ban=h('div','wban'+(w.dark?' dark':''));ban.style.background=w.color;
@@ -1090,9 +1594,9 @@ function renderHome(){
   const ts=h('div','world');
   const tb=h('div','wban');tb.style.background='#241553';tb.innerHTML=`<span class="big">🏆</span><div><h2>Eindbaas: oefentoetsen</h2><p>Zoals de echte toets · met cijfer</p></div>`;
   ts.appendChild(tb);
-  const grid=h('div','tgrid');const open=toetsOpen();
-  [0,1,2,3].forEach(t=>{const c=h('button','tcard'+(open?'':' locked'));const b=SAVE.toets[t];
-    c.innerHTML=`<div class="n">${open?'📝':'🔒'}</div>Oefentoets ${t+1}<small>${open?'± 40 punten':'Eerst alle levels van §3.2 t/m §3.6'}</small>${b?`<span class="best">Beste: ${nl(b.best)}</span>`:''}`;
+  const grid=h('div','tgrid');const open=toetsOpen(CH);
+  [0,1,2,3].forEach(t=>{const c=h('button','tcard'+(open?'':' locked'));const b=SAVE.toets[CH.key(t)];
+    c.innerHTML=`<div class="n">${open?'📝':'🔒'}</div>Oefentoets ${t+1}<small>${open?'Zoals de echte toets':'Eerst alle levels van '+CH.sub}</small>${b?`<span class="best">Beste: ${nl(b.best)}</span>`:''}`;
     c.onclick=()=>open?startToets(t):lockedMsg(null);grid.appendChild(c);});
   ts.appendChild(grid);app.appendChild(ts);
   const f=h('div','foot');f.innerHTML='Je voortgang wordt op dit apparaat bewaard.<br>';
@@ -1101,7 +1605,7 @@ function renderHome(){
 }
 function lockedMsg(L){
   const ov=h('div','ov');const s=h('div','sheet');
-  s.innerHTML=`<h3><span class="ico" style="background:#e3dff0">🔒</span>Nog op slot</h3><p style="margin:12px 0 18px;font-size:16px">${L?'Haal eerst het level ervoor met minstens 5 van de 6 goed.':'Haal eerst alle levels van §3.2 t/m §3.6.'}</p>`;
+  s.innerHTML=`<h3><span class="ico" style="background:#e3dff0">🔒</span>Nog op slot</h3><p style="margin:12px 0 18px;font-size:16px">${L?'Haal eerst het level ervoor met minstens 5 van de 6 goed.':'Haal eerst alle levels van '+CH.sub+'.'}</p>`;
   const b=h('button','btn purple','Oké');b.onclick=close;s.appendChild(b);ov.appendChild(s);ov.onclick=e=>{if(e.target===ov)close();};document.body.appendChild(ov);
 }
 function openSheet(L){
@@ -1141,22 +1645,22 @@ function finishLevel(){
   const prev=stars(L.id);SAVE.lv[L.id]={stars:Math.max(prev,st)};store();
   window.scrollTo(0,0);app.innerHTML='';
   const r=h('div','res');const c=h('div','card stack');
-  const chain=L.world.optional?L.world.levels:h3Levels();const nxt=chain[chain.indexOf(L)+1];
+  const chain=L.world.optional?L.world.levels:mainLevels(L.world.chapter);const nxt=chain[chain.indexOf(L)+1];
   c.innerHTML=`<div class="bigstars">${st?starStr(st):'💪'}</div><h2>${st===3?'Perfect!':st===2?'Gehaald!':'Nog even oefenen'}</h2><p>Je had er <b>${ok} van de ${n}</b> goed.${st?'':' Je hebt er minstens '+(n-1)+' nodig. Je krijgt nieuwe vragen.'}</p>`;
   if(st){confetti();}
   const again=h('button','btn '+(st?'alt':''),st?'Nog een keer (nieuwe vragen)':'Opnieuw proberen');again.onclick=()=>startLevel(L);
   if(st&&nxt&&unlocked(nxt)){const nb=h('button','btn',`Volgende: ${nxt.name} →`);nb.onclick=()=>openSheet(nxt);c.appendChild(nb);}
-  else if(st&&!nxt&&!L.world.optional&&toetsOpen()){const nb=h('button','btn pink','Naar de oefentoetsen 🏆');nb.onclick=renderHome;c.appendChild(nb);}
+  else if(st&&!nxt&&!L.world.optional&&toetsOpen(L.world.chapter)){const nb=h('button','btn pink','Naar de oefentoetsen 🏆');nb.onclick=renderHome;c.appendChild(nb);}
   c.appendChild(again);
   const hm=h('button','btn alt','Terug naar de kaart');hm.onclick=renderHome;c.appendChild(hm);
   r.appendChild(c);app.appendChild(r);
 }
 
 /* ---------- toets ---------- */
-function startToets(t){cur={mode:'toets',t,opg:makeToets(t),apis:[]};renderToets();}
+function startToets(t){cur={mode:'toets',t,ch:CH,opg:CH.toets(t),apis:[]};renderToets();}
 function renderToets(){
   window.scrollTo(0,0);app.innerHTML='';
-  const t=h('div','');t.innerHTML=`<b style="font-size:18px">Oefentoets ${cur.t+1}</b><div style="font-size:12px">H3 §3.2 t/m §3.6 · rekenmachine mag · schrijf je berekening op papier</div>`;t.style.flex='1';
+  const t=h('div','');t.innerHTML=`<b style="font-size:18px">Oefentoets ${cur.t+1}</b><div style="font-size:12px">${cur.ch.tsub}</div>`;t.style.flex='1';
   app.appendChild(topBar(()=>{if(cur.done)renderHome();else ask('Stoppen? Je antwoorden gaan verloren.','Ja, stoppen',renderHome);},t));
   const head=h('div','');app.appendChild(head);
   let max=0;
@@ -1181,7 +1685,7 @@ function renderToets(){
       const sol=h('div','psol',(got===p.pts?'':api.solText+'<br>')+(p.uitleg||''));if(got!==p.pts||p.uitleg)api.el.appendChild(sol);
     });
     const cijfer=Math.max(1,Math.round((1+9*score/cur.max)*10)/10);
-    const b=SAVE.toets[cur.t];SAVE.toets[cur.t]={best:Math.max(b?b.best:0,cijfer)};store();
+    const tk=cur.ch.key(cur.t);const b=SAVE.toets[tk];SAVE.toets[tk]={best:Math.max(b?b.best:0,cijfer)};store();
     cur.done=true;
     head.innerHTML='';const rc=h('div','res');rc.style.marginTop='16px';
     rc.innerHTML=`<div class="card"><div class="cijfer">${nl(cijfer)}</div><h2>${cijfer>=8?'Wauw, top! 🏆':cijfer>=5.5?'Voldoende! 👍':'Nog even oefenen 💪'}</h2><p>Je had <b>${nl(score)} van de ${cur.max}</b> punten. Hieronder zie je per vraag wat goed en fout ging.</p></div>`;
@@ -1193,13 +1697,10 @@ function renderToets(){
 /* ---------- spiekbrief ---------- */
 function renderSpiek(){
   window.scrollTo(0,0);app.innerHTML='';
-  const t=h('div','');t.innerHTML='<b style="font-size:18px">📘 Spiekbrief H3</b>';t.style.flex='1';
+  const t=h('div','');t.innerHTML=`<b style="font-size:18px">📘 Spiekbrief ${CH.title}</b>`;t.style.flex='1';
   app.appendChild(topBar(renderHome,t));
-  SPIEK.forEach(([ti,body])=>{const c=h('div','opg');c.appendChild(h('h3','',ti));c.appendChild(h('div','',body));c.style.fontSize='15px';app.appendChild(c);});
-  const ex=h('div','opg');ex.innerHTML='<h3>Voorbeeld assenstelsel</h3>';
-  ex.appendChild(figEl({grid:COORD(3),pts:[{l:'K',x:3,y:-2},{l:'L',x:-1.5,y:2},{l:'M',x:-1,y:-2.5}],labeled:true}));
-  ex.appendChild(h('p','','K(3, −2) is een roosterpunt. L(−1½, 2) en M(−1, −2½) niet.'));
-  app.appendChild(ex);
+  CH.spiek.forEach(([ti,body])=>{const c=h('div','opg');c.appendChild(h('h3','',ti));c.appendChild(h('div','',body));c.style.fontSize='15px';app.appendChild(c);});
+  if(CH.extra)CH.extra(app);
 }
 
 /* ---------- testhulp (alleen voor de maker) ---------- */
@@ -1217,8 +1718,8 @@ window.__selfTest=function(rounds=25){
     }catch(e){errs.push(where+': '+e.message);}
   };
   for(let r=0;r<rounds;r++){
-    allLevels().forEach(L=>{let qs;try{qs=L.gen();}catch(e){errs.push(L.id+' gen: '+e.message);return;}if(qs.length!==6)errs.push(L.id+': '+qs.length+' vragen');qs.forEach((p,k)=>check(p,L.id+'#'+k));});
-    [0,1,2,3].forEach(t=>{try{const O=makeToets(t);O.forEach((o,k)=>{if(o.ctx)renderCtx(o.ctx);o.parts.forEach((p,j)=>check(p,'T'+(t+1)+'.'+(k+1)+'abcdefg'[j]));});}catch(e){errs.push('toets '+t+': '+e.message);}});
+    allLevels().forEach(L=>{let qs;try{qs=L.gen();}catch(e){errs.push(L.id+' gen: '+e.message+' '+(e.stack||'').split('\n')[1]);return;}if(qs.length!==6)errs.push(L.id+': '+qs.length+' vragen');qs.forEach((p,k)=>check(p,L.id+'#'+k));});
+    CHAPTERS.forEach(C=>[0,1,2,3].forEach(t=>{try{const O=C.toets(t);O.forEach((o,k)=>{if(o.ctx)renderCtx(o.ctx);o.parts.forEach((p,j)=>check(p,C.id+'T'+(t+1)+'.'+(k+1)+'abcdefg'[j]));});}catch(e){errs.push(C.id+' toets '+t+': '+e.message+' '+(e.stack||'').split('\n')[1]);}}));
   }
   return [...new Set(errs)].slice(0,60);
 };
